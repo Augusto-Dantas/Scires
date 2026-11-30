@@ -5,9 +5,11 @@
 1. **Hexagonal / clean architecture** — domain crates have no knowledge of UI, IPC or
    language runtimes. Adapters implement traits defined in the domain.
 2. **Rust-native IDE and orchestration** — the IDE shell and application orchestration
-   are Rust. **egui** is confirmed via the bounded `crates/scires-egui-spike` prototype
-   (ADR-0007), while `scires-ui` remains pure/toolkit-agnostic and the full Phase 4
-   end-to-end Julia workbench is not yet built.
+   are Rust. **egui** is confirmed via `crates/scires-egui-spike` (ADR-0007), which now
+   provides an initial non-blocking workbench (`AppWorker`, `--julia`/`--project` mode,
+   project browser, `Variables`, `PLOT_MIME` routing, and `Send to...` transfers), while
+   `scires-ui` remains pure/toolkit-agnostic and the decoupled production Julia editor,
+   concrete DAP integration, and plugin views remain unimplemented.
 3. **Process isolation for language runtimes** — the target architecture runs Julia,
    Python and R kernels, and compiled C/C++ tasks, in separate worker processes. This is
    a crash boundary, not by itself a security sandbox; only the bounded Julia reference
@@ -151,11 +153,12 @@ retaining `tests/julia_kernel_lifecycle.py` only as an external IJulia conforman
 fixture. `crates/scires-julia-kernel` launches IJulia directly with an ephemeral
 connection file, performs `kernel_info` handshake, correlates `RequestId` execution and
 MIME outputs, advertises `interrupt: true` via `KernelControl` and `scires.value` v1
-when the data plane is verified, supports `Command::TransferValue` through `scires-app`,
-restarts cleanly, and shuts down (verified live against Julia 1.12.5 + IJulia 1.34.4 +
-Arrow 2.8.1). Variable snapshots, the UI workbench shell (Phase 3), DAP integration,
-plugin loading/sandboxing, and all Python/R/C++ kernel adapters (Phase 5) remain
-unimplemented.
+when the data plane is verified, provides lightweight stdlib-only `JuliaKernel::variables()`
+snapshots of Julia `Main` without copying full array buffers, supports
+`Command::TransferValue` through `scires-app`, restarts cleanly, and shuts down.
+Concrete DAP debugger integration, the decoupled production Julia code editor (syntax
+highlighting/LSP/large files), plugin loading/sandboxing, and all Python/R/C++ kernel
+adapters (Phase 5) remain unimplemented.
 
 **Generalizable kernel contract:** Julia is the first adapter candidate, not a special
 shared runtime. A future adapter should negotiate the SciRes API and supported
@@ -227,14 +230,18 @@ policy, not currently enforced by the manifest parser or a runtime. See
 (`left | center | right | bottom`) of `Panel`s and `Theme` design tokens. The default
 `Layout::scientific()` mirrors Spyder/RStudio: Files · Editor · Variables/Plots ·
 Console/Debugger. The UI is Rust-native: **egui** (`eframe` + `egui_dock` + `egui_plot`)
-is confirmed by the bounded `crates/scires-egui-spike` prototype ([ADR-0007](adr/0007-ui-shell.md)),
-which validates `Theme` mapping, 4-region `Layout::scientific()` docking, `PlotSpec`
-rendering (`Line`/`Scatter`/`Bar`) with textual accessibility summaries, headless
-`AccessKit` updates, and `scires_app::App` wiring (against `EchoKernel`). The full
-Phase 4 end-to-end Julia workbench—including a decoupled production Julia editor,
-bidirectional dock sync/persistence, `Heatmap` via `PlotImage`, virtualized
+is confirmed by `crates/scires-egui-spike` ([ADR-0007](adr/0007-ui-shell.md)), which now
+provides a non-blocking background-worker workbench (`AppWorker` + out-of-band
+`KernelControl` interrupt), read-only project/file browser with `.jl` open/save,
+`--julia` / `--project` live Julia mode (defaulting to `EchoKernel`), language-grouped
+auto-refreshing `Variables`, `application/vnd.scires.plot+json` MIME → `PlotSpec`
+routing (`Line`/`Scatter`/`Bar` with textual accessibility summaries), explicit
+`Send to...` transfer UI gated by `scires.value` v1, debugger restart recovery notices,
+and headless `AccessKit` updates. A decoupled production Julia code editor (syntax
+highlighting, LSP, multi-cursor, large-file scalability), concrete DAP debugger
+integration, bidirectional dock sync/persistence, `Heatmap` via `PlotImage`, virtualized
 `TableBuilder` variable tables, live screen-reader testing, and the native plugin-view
-contract—is not yet built. The design specification is in [UI_UX.md](UI_UX.md).
+contract remain unimplemented. The design specification is in [UI_UX.md](UI_UX.md).
 The existing UI/UX prototype lives in Figma:
 <https://www.figma.com/design/mX6AQKKVN9mkPeRU6v44k1> (Main Window, Plugin Manager),
 with colour variables matching `Theme::dark()`.
@@ -267,9 +274,9 @@ stateDiagram-v2
 | Core ports/mocks, plugin manifest/registry, plot model and Arrow v1 profile | Unit/schema tests and Arrow format fixture | Implemented; no concrete runtime adapter |
 | Specify the versioned kernel API: handshake, capabilities, request correlation, lifecycle, errors and output events | Keep process transport and language-specific details behind adapters | API v1 contract (`RequestId`, `KernelControl`, lifecycle states, handshake validation, opaque Arrow transfer port, `Command::TransferValue`) implemented in `scires-kernel` and `scires-app` |
 | Validate the Julia reference boundary and environment policy (ADR-0009) | Demonstrate a supported Julia/Jupyter path and real Julia Arrow/CSC conversions | Direct Rust ZeroMQ control plane and live loopback Arrow IPC data plane (`scires.value` v1) verified on Julia 1.12.5 + IJulia 1.34.4 + Arrow 2.8.1; product-level environment precedence policy remains open |
-| Implement the Julia process supervisor and adapter (ADR-0010) | API contract and feasibility gate above; direct Rust ZeroMQ transport, live Arrow data plane, cancellation, interrupt, restart and diagnostics | ADR-0010 implemented (pure-Rust `zeromq` + `tokio`, concurrent `KernelControl::interrupt`, live loopback Arrow IPC data plane, `Command::TransferValue`, restart, shutdown; `julia_bridge.py` removed); variable snapshots and diagnostics/policy polish remain pending |
-| Build the Rust-native workbench from the UI/UX spec (Phase 3 / Phase 4) | `scires-app` commands/events and stable kernel/output/transfer states | Bounded egui spike (`crates/scires-egui-spike`) implemented and headlessly verified, confirming ADR-0007 while keeping `scires-ui` pure; full Phase 4 end-to-end Julia workbench, decoupled editor, virtualized tables, `Heatmap` `PlotImage`, and live screen-reader testing remain pending |
-| Connect variable, plot and debug panels | Kernel summaries and MIME events; Renderer contract; DAP capability/lifecycle alignment | Domain models/ports exist; variable snapshots, plot routing and DAP integration unimplemented |
+| Implement the Julia process supervisor and adapter (ADR-0010) | API contract and feasibility gate above; direct Rust ZeroMQ transport, live Arrow data plane, variable snapshots, interrupt, restart and diagnostics | ADR-0010 implemented (pure-Rust `zeromq` + `tokio`, concurrent `KernelControl::interrupt`, live loopback Arrow IPC data plane, `Command::TransferValue`, lightweight stdlib-only `JuliaKernel::variables()` snapshots, restart, shutdown; `julia_bridge.py` removed); product-level environment policy and diagnostics polish remain pending |
+| Build the Rust-native workbench from the UI/UX spec (Phase 3 / Phase 4) | `scires-app` commands/events and stable kernel/output/transfer states | Non-blocking egui workbench (`crates/scires-egui-spike`: `AppWorker` + out-of-band `KernelControl` interrupt, read-only project browser + `.jl` open/save, `--julia`/`--project` live mode, `Send to...` transfers, headless AccessKit) implemented while keeping `scires-ui` pure; decoupled production Julia editor (syntax highlighting/LSP/large files), bidirectional dock sync, `Heatmap` `PlotImage`, virtualized `TableBuilder`, and live screen-reader testing remain pending |
+| Connect variable, plot and debug panels | Kernel summaries and MIME events; Renderer contract; DAP capability/lifecycle alignment | Language-grouped auto-refreshing `Variables`, `application/vnd.scires.plot+json` → `PlotSpec` routing, and debugger restart recovery notices implemented in `scires-egui-spike`; concrete DAP debugger integration remains unimplemented |
 | Define plugin trust, runtime permissions, package/install and environment policy | Threat model, archive/signature policy and explicit process/WASM enforcement | Manifest/registry only; plugin loading, distribution and sandboxing unimplemented |
 | Add Python and R adapters; define the C/C++ task-worker subset (Phase 5) | Shared API conformance suite plus Julia reference implementation | Unimplemented; no interoperability claims |
 

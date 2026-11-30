@@ -1,9 +1,12 @@
 # SciRes UI/UX Design Specification
 
 **Status:** Proposed product and interaction specification; **egui** is confirmed as the
-Rust-native shell toolkit via the bounded `crates/scires-egui-spike` prototype
-([ADR-0007](adr/0007-ui-shell.md)). The full Phase 4 end-to-end Julia workbench,
-decoupled production code editor, and native plugin-view contract remain open.
+Rust-native shell toolkit via `crates/scires-egui-spike`
+([ADR-0007](adr/0007-ui-shell.md)), which now provides an initial non-blocking workbench
+(`AppWorker`, `--julia`/`--project` live mode, read-only project browser, auto-refreshing
+`Variables`, `PLOT_MIME` routing, and explicit `Send to...` transfers). The decoupled
+production Julia code editor, concrete DAP debugger integration, plugin loading/sandboxing,
+and native plugin-view contract remain unimplemented.
 
 ## 1. Product direction and constraints
 
@@ -17,23 +20,31 @@ feel like one coherent workbench without implying one shared interpreter.
 - Julia is the primary scripting environment; Python and R support specialized work,
   while C/C++ tasks cover performance-critical and legacy algorithms.
 - The IDE and orchestration are Rust-native. **egui** (`eframe` + `egui_dock` +
-  `egui_plot`) is confirmed via the bounded `crates/scires-egui-spike` prototype
-  ([ADR-0007](adr/0007-ui-shell.md)); `scires-ui` remains pure and toolkit-agnostic, and
-  the full Phase 4 end-to-end Julia workbench is not yet built.
+  `egui_plot`) is confirmed via `crates/scires-egui-spike`
+  ([ADR-0007](adr/0007-ui-shell.md)), which now wires a non-blocking `AppWorker` (with
+  out-of-band `KernelControl` interrupt), read-only project/file browser + `.jl`
+  open/save, `--julia` / `--project` live Julia mode (defaulting to `EchoKernel`),
+  language-grouped auto-refreshing `Variables`, `application/vnd.scires.plot+json` →
+  `PlotSpec` routing, explicit `Send to...` transfer UI gated by `scires.value` v1, and
+  debugger restart recovery notices. `scires-ui` remains pure and toolkit-agnostic; the
+  decoupled production Julia code editor, concrete DAP integration, and plugin
+  loading/sandboxing remain unimplemented.
 - Kernels run in separate processes with per-language namespaces. Cross-language values
   move only through explicit typed transfers.
 - The implemented `scires-interchange` v1 profile provides Arrow IPC scalars, tables,
   dense tensors, complex component pairs, and zero-based Int64 CSC sparse matrices.
   `crates/scires-julia-kernel` implements direct Rust Jupyter/ZeroMQ control-plane
-  transport and live loopback Arrow IPC data-plane exchange for Julia (ADR-0010);
-  Python, R, and C/C++ adapters remain unimplemented.
+  transport, live loopback Arrow IPC data-plane exchange (ADR-0010), and lightweight
+  stdlib-only `JuliaKernel::variables()` snapshots without copying full array buffers;
+  Python, R, and C/C++ adapters (Phase 5) remain unimplemented.
 - `scires-ui` models dock areas and theme tokens (`Files`, `Editor`, `Variables`/`Plots`,
-  `Console`/`Debugger`), mapped into `egui_dock` and `egui::Visuals` in the bounded
-  spike (`crates/scires-egui-spike`).
-- `scires-viz` defines a declarative plot model and renderer port (rendered in the spike
-  for `Line`, `Scatter`, and `Bar` via `egui_plot`, with `Heatmap` pending `PlotImage`).
-  `scires-debug` defines DAP-oriented domain state and a port; concrete DAP integration
-  remains unimplemented.
+  `Console`/`Debugger`), mapped into `egui_dock` and `egui::Visuals` in
+  `crates/scires-egui-spike`.
+- `scires-viz` defines a declarative plot model and renderer port (routed from
+  `application/vnd.scires.plot+json` and rendered for `Line`, `Scatter`, and `Bar` via
+  `egui_plot`, with `Heatmap` pending `PlotImage`). `scires-debug` defines DAP-oriented
+  domain state and a port (surfaced with restart recovery notices in the workbench);
+  concrete DAP debugger integration remains unimplemented.
 
 ### Assumptions to validate
 

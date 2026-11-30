@@ -41,12 +41,16 @@ architecture without modifying any domain crate:
 - **Build footprint and portability:** Compiled cleanly on Linux with no `pkg-config` and
   no C/GUI `-dev` headers; cold dev build took `1m 03s` (333 newly locked crates) and
   incremental rebuilds took `~3.5s` with zero compiler or rustdoc warnings.
-- **Headless verification:** `9/9` unit tests and `1/1` doc-test passed headlessly
-  without a display server, verifying `Theme::dark()`/`light()` token mapping, 6-panel
-  `Layout::scientific()` docking and visibility toggles, `PlotSpec` rendering plus
-  textual accessibility summaries, non-empty `AccessKit` tree updates inside
-  `egui::Context::run`, and `scires_app::App` wiring (execution, workspace, console,
-  restart, and breakpoints).
+- **Headless verification and Phase 4 Slice 1 workbench wiring:** `16/16` unit tests and
+  `1/1` doc-test passed headlessly without a display server, verifying
+  `Theme::dark()`/`light()` token mapping, 6-panel `Layout::scientific()` docking and
+  visibility toggles, `PlotSpec` rendering plus textual accessibility summaries,
+  non-empty `AccessKit` tree updates inside `egui::Context::run`, non-blocking
+  `AppWorker` execution with out-of-band `KernelControl` interrupt, read-only project
+  scanning + `.jl` open/save, `--julia`/`--project` live mode (defaulting to
+  `EchoKernel`), language-grouped auto-refreshing `Variables`,
+  `application/vnd.scires.plot+json` MIME routing, explicit `Send to...` transfers gated
+  by `scires.value` v1, and debugger restart recovery notices.
 
 **Confirmed gaps and caveats for Phase 4+:**
 
