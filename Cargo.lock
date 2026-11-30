@@ -3139,6 +3139,7 @@ dependencies = [
  "scires-app",
  "scires-core",
  "scires-debug",
+ "scires-julia-kernel",
  "scires-kernel",
  "scires-ui",
  "scires-viz",

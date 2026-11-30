@@ -2,9 +2,12 @@
 
 use crate::dataplane::{DataPlaneClient, JULIA_DATAPLANE_SOURCE};
 use crate::protocol::{ConnectionInfo, ExecutionAccumulator, JupyterMessage, TempConnectionFile};
+use crate::variables::{
+    extract_snapshot_json, parse_variables_snapshot, JULIA_VARIABLES_SNIPPET,
+};
 use crate::JuliaKernelConfig;
 use bytes::Bytes;
-use scires_core::Language;
+use scires_core::{Language, Variable};
 use scires_kernel::{
     ExecuteRequest, ExecuteResult, KernelCapabilities, KernelControl, KernelError,
     KernelHandshake, KernelInfo, Output, ValueProfile,
@@ -375,6 +378,14 @@ impl JuliaSession {
             })?;
             acc.finish(&reply)
         })
+    }
+
+    /// Query lightweight variable summaries from `Main` using stdlib-only Julia.
+    pub(crate) fn variables(&mut self) -> Result<Vec<Variable>, KernelError> {
+        let req = ExecuteRequest::new(JULIA_VARIABLES_SNIPPET).with_silent(true);
+        let result = self.execute(&req)?;
+        let json = extract_snapshot_json(&result.outputs)?;
+        parse_variables_snapshot(json)
     }
 
     /// Gracefully shut down the Julia kernel via `shutdown_request`, escalating to kill if needed.

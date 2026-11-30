@@ -17,6 +17,8 @@ Supported operations:
 - Dedicated local loopback binary TCP Arrow IPC data plane (`scires.value` v1),
   negotiated automatically during handshake when `Arrow.jl` is available in the Julia
   project (leaving `value_profiles: []` if `Arrow.jl` is absent)
+- Lightweight stdlib-only `Main` variable snapshots (`Kernel::variables()`), returning
+  metadata/preview summaries without copying full array/table buffers or requiring `Arrow.jl`
 
 ## Running the live IJulia and Arrow data-plane integration tests
 

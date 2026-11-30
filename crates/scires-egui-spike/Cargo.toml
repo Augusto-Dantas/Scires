@@ -14,6 +14,7 @@ egui_plot = "0.27.2"
 scires-app = { path = "../scires-app" }
 scires-core = { workspace = true }
 scires-debug = { workspace = true }
+scires-julia-kernel = { path = "../scires-julia-kernel" }
 scires-kernel = { workspace = true }
 scires-ui = { workspace = true }
 scires-viz = { workspace = true }

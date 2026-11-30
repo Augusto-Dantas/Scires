@@ -19,6 +19,7 @@
 mod dataplane;
 mod protocol;
 mod transport;
+mod variables;
 
 use scires_core::{Language, Variable};
 use scires_kernel::{
@@ -231,7 +232,18 @@ impl Kernel for JuliaKernel {
     }
 
     fn variables(&mut self) -> Result<Vec<Variable>, KernelError> {
-        Ok(Vec::new())
+        if self.status != KernelStatus::Idle {
+            return Err(KernelError::InvalidStatus(self.status));
+        }
+        let session = self
+            .session
+            .as_mut()
+            .ok_or(KernelError::InvalidStatus(self.status))?;
+        let result = session.variables();
+        if matches!(result, Err(KernelError::Transport(_))) || session.check_alive().is_err() {
+            self.status = KernelStatus::Failed;
+        }
+        result
     }
 
     fn shutdown(&mut self) -> Result<(), KernelError> {
@@ -374,6 +386,10 @@ mod tests {
         let mut kernel = JuliaKernel::new(JuliaKernelConfig::new("julia", "tests/julia"));
         assert_eq!(
             kernel.execute(&ExecuteRequest::new("1 + 1")),
+            Err(KernelError::InvalidStatus(KernelStatus::NotStarted))
+        );
+        assert_eq!(
+            kernel.variables(),
             Err(KernelError::InvalidStatus(KernelStatus::NotStarted))
         );
     }

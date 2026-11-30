@@ -5,6 +5,7 @@
 
 use arrow_array::{Array, Float64Array, Int64Array, RecordBatch};
 use arrow_schema::{DataType, Field, Schema};
+use scires_core::{DType, Language, Value};
 use scires_interchange::{
     decode, encode, AxisMetadata, Complex64, CscMatrix, DenseTensor, InterchangeValue, ScalarValue,
     TensorData,
@@ -258,9 +259,73 @@ fn live_arrow_dataplane_round_trips_and_rejects_unsupported_values() {
     );
     assert_eq!(eval_text(&mut kernel, "100 + 23"), "123");
 
-    // 7. Restart re-initializes the data plane cleanly.
+    // 6b. Lightweight variable snapshots reflect live Main bindings without leaking internals.
+    let snapshot = kernel
+        .variables()
+        .expect("variable snapshot should succeed");
+    assert!(snapshot.iter().all(|v| v.language == Language::Julia));
+    for forbidden in ["__SciResDataPlane", "Base", "Core", "Main", "ans", "In", "Out", "bad_fn"] {
+        assert!(
+            !snapshot.iter().any(|v| v.name == forbidden),
+            "internal/function binding `{forbidden}` leaked into snapshot: {snapshot:?}"
+        );
+    }
+    let find_var = |name: &str| -> &Value {
+        &snapshot
+            .iter()
+            .find(|v| v.name == name)
+            .unwrap_or_else(|| panic!("missing `{name}` in snapshot: {snapshot:?}"))
+            .value
+    };
+    assert_eq!(find_var("s_int"), &Value::Int(42));
+    assert!(matches!(find_var("s_nan"), Value::Float(v) if v.is_nan()));
+    assert_eq!(find_var("s_null"), &Value::Nil);
+    assert_eq!(find_var("s_str"), &Value::Str("scires-λ".into()));
+    assert_eq!(
+        find_var("s_complex"),
+        &Value::Complex {
+            re: 1.5,
+            im: -2.25
+        }
+    );
+    assert_eq!(
+        find_var("tbl"),
+        &Value::Table {
+            columns: vec![
+                ("id".into(), DType::Int(64)),
+                ("value".into(), DType::Float(64)),
+            ],
+            rows: 3,
+        }
+    );
+    assert!(matches!(
+        find_var("t_i32"),
+        Value::Array {
+            shape,
+            dtype: DType::Int(32),
+            preview,
+        } if shape == &[2, 3] && preview.len() == 6
+    ));
+    assert!(matches!(
+        find_var("sp_mat"),
+        Value::Opaque { type_name, summary }
+            if type_name.contains("SparseMatrixCSC") && summary == "3×2 sparse (3 nnz)"
+    ));
+    assert!(matches!(
+        find_var("bad_obj"),
+        Value::Opaque { type_name, .. } if type_name == "SciResOpaque"
+    ));
+
+    // 7. Restart re-initializes the data plane and clears user variables cleanly.
     kernel.restart().expect("restart should succeed");
     assert!(kernel.handshake().value_profiles.contains(&profile));
+    assert!(
+        kernel
+            .variables()
+            .expect("variable snapshot after restart")
+            .is_empty(),
+        "restart must clear user variables"
+    );
     assert!(matches!(
         kernel.export_value("s_int", &profile),
         Err(KernelError::Transfer(_))
