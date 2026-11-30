@@ -385,7 +385,7 @@ impl JuliaSession {
         let req = ExecuteRequest::new(JULIA_VARIABLES_SNIPPET).with_silent(true);
         let result = self.execute(&req)?;
         let json = extract_snapshot_json(&result.outputs)?;
-        parse_variables_snapshot(json)
+        parse_variables_snapshot(&json)
     }
 
     /// Gracefully shut down the Julia kernel via `shutdown_request`, escalating to kill if needed.

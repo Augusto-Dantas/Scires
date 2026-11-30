@@ -289,16 +289,19 @@ fn is_internal_name(name: &str) -> bool {
 }
 
 /// Extract the `SCIRES_VARS:<json>` payload from silent execution outputs.
-pub(crate) fn extract_snapshot_json(outputs: &[Output]) -> Result<&str, KernelError> {
-    outputs
-        .iter()
-        .find_map(|output| {
-            let Output::Stdout(text) = output else {
-                return None;
-            };
-            text.lines()
-                .find_map(|line| line.trim().strip_prefix(SNAPSHOT_PREFIX))
-        })
+///
+/// Concatenates all [`Output::Stdout`] chunks before scanning lines because
+/// IJulia may split long stdout lines across multiple `stream` IOPub messages.
+pub(crate) fn extract_snapshot_json(outputs: &[Output]) -> Result<String, KernelError> {
+    let mut combined = String::new();
+    for output in outputs {
+        if let Output::Stdout(text) = output {
+            combined.push_str(text);
+        }
+    }
+    combined
+        .lines()
+        .find_map(|line| line.trim().strip_prefix(SNAPSHOT_PREFIX).map(ToOwned::to_owned))
         .ok_or_else(|| {
             KernelError::Protocol("Julia variable snapshot did not emit SCIRES_VARS output".into())
         })
@@ -446,13 +449,14 @@ mod tests {
     }
 
     #[test]
-    fn extracts_snapshot_line_and_rejects_malformed_json() {
+    fn extracts_snapshot_line_across_multiple_stdout_chunks_and_rejects_malformed_json() {
         let outputs = vec![
             Output::Stdout("unrelated\n".into()),
-            Output::Stdout("SCIRES_VARS:[{\"name\":\"x\",\"value\":{\"kind\":\"int\",\"value\":7}}]\n".into()),
+            Output::Stdout("SCIRES_VARS:[{\"name\":\"x\",".into()),
+            Output::Stdout("\"value\":{\"kind\":\"int\",\"value\":7}}]\n".into()),
         ];
-        let json = extract_snapshot_json(&outputs).expect("prefix found");
-        let vars = parse_variables_snapshot(json).expect("valid JSON");
+        let json = extract_snapshot_json(&outputs).expect("prefix found across chunks");
+        let vars = parse_variables_snapshot(&json).expect("valid JSON");
         assert_eq!(vars, vec![Variable::new("x", Language::Julia, Value::Int(7))]);
 
         assert!(matches!(
