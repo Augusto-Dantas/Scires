@@ -11,9 +11,9 @@ centred on the **Julia** language, with a Rust-native IDE and Rust orchestration
   participate in one project workspace through explicit typed data transfers, not a
   shared variable namespace.
 - 📊 **Easy data visualization** through a declarative, backend-agnostic plot model.
-- 🐞 **Spyder-like debugger**: breakpoints, stepping, call stack, variable inspection
+- 🐞 **debugger**: breakpoints, stepping, call stack, variable inspection
   (built on the Debug Adapter Protocol).
-- 🧩 **Plug-and-play plugins** (like MATLAB toolboxes / VS Code extensions), declared by a
+- 🧩 **plugins** (like MATLAB toolboxes), declared by a
   `scires-plugin.toml` manifest.
 
 ## Status
