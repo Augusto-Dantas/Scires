@@ -1,0 +1,19 @@
+[package]
+name = "sigma-app"
+description = "Sigma application services: wires the domain crates together"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sigma-core.workspace = true
+sigma-kernel.workspace = true
+sigma-debug.workspace = true
+sigma-plugin.workspace = true
+sigma-viz.workspace = true
+sigma-ui.workspace = true
+semver.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

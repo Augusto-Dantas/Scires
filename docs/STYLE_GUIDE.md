@@ -1,6 +1,6 @@
-# SciRes Code Style Guide
+# Sigma Code Style Guide
 
-This guide defines the coding, architecture, documentation, and testing conventions for the SciRes Rust workspace.
+This guide defines the coding, architecture, documentation, and testing conventions for the Sigma Rust workspace.
 
 ## 1. Toolchain, Formatting & Lints
 
@@ -11,11 +11,11 @@ This guide defines the coding, architecture, documentation, and testing conventi
 
 ## 2. Architecture & Crate Boundaries
 
-SciRes follows a hexagonal (ports-and-adapters) architecture (see [`docs/ARCHITECTURE.md`](ARCHITECTURE.md)):
+Sigma follows a hexagonal (ports-and-adapters) architecture (see [`docs/ARCHITECTURE.md`](ARCHITECTURE.md)):
 
-- **Keep domain crates pure**: `scires-core`, `scires-kernel`, `scires-debug`, `scires-plugin`, and `scires-viz` must stay free of I/O, UI, and runtime-specific code.
+- **Keep domain crates pure**: `sigma-core`, `sigma-kernel`, `sigma-debug`, `sigma-plugin`, and `sigma-viz` must stay free of I/O, UI, and runtime-specific code.
 - **Model boundaries as traits (ports)**: External capabilities are abstracted behind traits such as `Kernel`, `KernelFactory`, `DebugAdapter`, `EventBus`, `Renderer`, and `Plugin`. Concrete implementations live in adapters/plugins.
-- **Route UI interactions through `scires-app`**: Consumers interact with the application facade (`App::dispatch(Command)`) and subscribe to `DomainEvent`s rather than mutating domain crates directly.
+- **Route UI interactions through `sigma-app`**: Consumers interact with the application facade (`App::dispatch(Command)`) and subscribe to `DomainEvent`s rather than mutating domain crates directly.
 
 ## 3. Naming & API Conventions
 
@@ -46,7 +46,7 @@ Workspace lints (`missing_docs = "warn"` and `[workspace.lints.rustdoc]`) enforc
 ## 5. Testing
 
 - **Unit tests**: Place unit tests in a `#[cfg(test)] mod tests` block at the bottom of the module under test. Every business rule and validation path should have a unit test.
-- **Test doubles**: Use in-memory fakes/mocks for ports (e.g. `scires_kernel::mock::EchoKernelFactory` or `InMemoryEventBus`).
+- **Test doubles**: Use in-memory fakes/mocks for ports (e.g. `sigma_kernel::mock::EchoKernelFactory` or `InMemoryEventBus`).
 - **Doc-tests**: Keep `# Examples` doc-tests fast and self-contained; they are executed automatically by `cargo test --workspace`.
 
 ## 6. Commits & Pull Requests

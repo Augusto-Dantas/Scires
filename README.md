@@ -1,6 +1,6 @@
-# SciRes
+# Sigma
 
-**SciRes** is a scientific computing environment — an open alternative to MATLAB —
+**Sigma** is a scientific computing environment — an open alternative to MATLAB —
 centred on the **Julia** language, with a Rust-native IDE and Rust orchestration.
 
 ## Goals
@@ -13,7 +13,7 @@ centred on the **Julia** language, with a Rust-native IDE and Rust orchestration
 - 🐞 **debugger**: breakpoints, stepping, call stack, variable inspection
   (built on the Debug Adapter Protocol).
 - 🧩 **plugins** (like MATLAB toolboxes), declared by a
-  `scires-plugin.toml` manifest.
+  `sigma-plugin.toml` manifest.
 
 ## Status
 
@@ -26,12 +26,12 @@ in [`docs/UI_UX.md`](docs/UI_UX.md). See
 
 | Crate | Responsibility |
 |-------|----------------|
-| `scires-core`   | Domain model: languages, values, workspace, domain events |
-| `scires-kernel` | Language-agnostic kernel abstraction & kernel manager |
-| `scires-debug`  | Debug session state machine, breakpoints, DAP-style adapter trait |
-| `scires-plugin` | Plugin manifest, validation, registry, dependency resolution |
-| `scires-viz`    | Declarative plot specification & renderer trait |
-| `scires-app`    | Application services / command bus wiring everything together |
+| `sigma-core`   | Domain model: languages, values, workspace, domain events |
+| `sigma-kernel` | Language-agnostic kernel abstraction & kernel manager |
+| `sigma-debug`  | Debug session state machine, breakpoints, DAP-style adapter trait |
+| `sigma-plugin` | Plugin manifest, validation, registry, dependency resolution |
+| `sigma-viz`    | Declarative plot specification & renderer trait |
+| `sigma-app`    | Application services / command bus wiring everything together |
 
 ## Development
 

@@ -1,4 +1,4 @@
-# SciRes Architecture
+# Sigma Architecture
 
 ## 1. Principles
 
@@ -6,13 +6,13 @@
    language runtimes. Adapters implement traits defined in the domain.
 2. **Rust-native IDE and orchestration** — the IDE shell and application orchestration
    are Rust. The native UI toolkit is not yet selected.
-3. **Julia-first execution** — Julia is SciRes' only first-party interactive scripting
+3. **Julia-first execution** — Julia is Sigma' only first-party interactive scripting
    runtime. Python, R, and C/C++ are external algorithm workers invoked for explicit
    specialized or legacy tasks, not equivalent scripting kernels.
 4. **Process isolation** — Julia and external algorithm workers run in separate processes.
    This is a crash boundary, not by itself a security sandbox; concrete supervisors are
    not yet implemented.
-5. **Versioned kernel boundary** — a versioned SciRes kernel API defines host/kernel
+5. **Versioned kernel boundary** — a versioned Sigma kernel API defines host/kernel
    capabilities. Jupyter-compatible messaging is used where it fits; small control
    messages use JSON or Protobuf.
 6. **Plugins contribute; runtimes execute** — plugins declare and register capabilities.
@@ -26,12 +26,12 @@
 
 ```mermaid
 flowchart TD
-    UI["Rust-native UI (toolkit TBD)"] --> APP["scires-app (Rust orchestration)"]
-    APP --> CORE["scires-core (workspace, values, events)"]
-    APP --> KER["scires-kernel (Kernel trait, manager)"]
-    APP --> DBG["scires-debug (sessions, breakpoints)"]
-    APP --> PLG["scires-plugin (manifest, registry)"]
-    APP --> VIZ["scires-viz (plot spec)"]
+    UI["Rust-native UI (toolkit TBD)"] --> APP["sigma-app (Rust orchestration)"]
+    APP --> CORE["sigma-core (workspace, values, events)"]
+    APP --> KER["sigma-kernel (Kernel trait, manager)"]
+    APP --> DBG["sigma-debug (sessions, breakpoints)"]
+    APP --> PLG["sigma-plugin (manifest, registry)"]
+    APP --> VIZ["sigma-viz (plot spec)"]
     PLG -->|"registers kernel factories"| KER
     APP --> MAT["MATLAB source import (.m)"]
     MAT --> TR["MATLAB-to-Julia translator (planned, Rust)"]
@@ -52,16 +52,16 @@ flowchart TD
 
 | Context | Crate | Key concepts |
 |---------|-------|--------------|
-| Workspace | `scires-core` | `Workspace`, `Variable`, `Value`, `Language` |
-| Execution | `scires-kernel` | `Kernel`, `KernelFactory`, `KernelManager`, `ExecuteRequest` |
+| Workspace | `sigma-core` | `Workspace`, `Variable`, `Value`, `Language` |
+| Execution | `sigma-kernel` | `Kernel`, `KernelFactory`, `KernelManager`, `ExecuteRequest` |
 | Source compatibility | Planned Rust translator | Bounded MATLAB syntax to Julia source and diagnostics; no MATLAB execution |
 | Transfer | Planned boundary | Versioned typed values; Arrow IPC is the preferred initial representation |
-| Debugging | `scires-debug` | `DebugSession`, `DebugState`, `Breakpoint`, `DebugAdapter` |
-| Extensibility | `scires-plugin` | `PluginManifest`, `Contributions`, `PluginRegistry` |
-| Visualization | `scires-viz` | `PlotSpec`, `Layer`, `Mark`, `Renderer` |
+| Debugging | `sigma-debug` | `DebugSession`, `DebugState`, `Breakpoint`, `DebugAdapter` |
+| Extensibility | `sigma-plugin` | `PluginManifest`, `Contributions`, `PluginRegistry` |
+| Visualization | `sigma-viz` | `PlotSpec`, `Layer`, `Mark`, `Renderer` |
 
 The transfer codec is not yet implemented. Format-specific types should remain outside
-`scires-core::Value`, which is a lightweight language-neutral summary.
+`sigma-core::Value`, which is a lightweight language-neutral summary.
 
 ## 4. Polyglot model
 
@@ -75,7 +75,7 @@ summary is not the transferred data.
 
 **Plugin and runtime boundary:** A plugin packages host-side contributions and may
 register a `KernelFactory`; the Julia kernel is the interactive script runtime supervised
-by the host. The `process` plugin runtime (JSON-RPC over stdio) is not the Jupyter/SciRes
+by the host. The `process` plugin runtime (JSON-RPC over stdio) is not the Jupyter/Sigma
 kernel protocol. A Julia adapter may be a trusted host-side integration that launches a
 separate Julia process, but Julia code and project scripts must not execute inside the IDE
 process. Python, R, and C/C++ integrations are algorithm workers with explicit inputs and
@@ -112,7 +112,7 @@ define buffer ownership, lifetime, cross-process cleanup and failure recovery fi
 No Arrow codec, interoperability fixture or benchmark is included in this architecture
 phase; format and runtime interoperability remain unvalidated.
 
-The versioned SciRes kernel API (ADR-0002, refined in ADR-0008) is the Julia-kernel
+The versioned Sigma kernel API (ADR-0002, refined in ADR-0008) is the Julia-kernel
 compatibility boundary. Jupyter-compatible messaging is used where it fits, with small
 JSON or Protobuf control messages. Arrow IPC is the planned typed data representation
 rather than an implicit shared namespace. External algorithm workers use explicit,
@@ -126,14 +126,14 @@ thread-safe control handle so interruption does not need to borrow a kernel duri
 execution; no concrete Julia interrupt adapter exists yet.
 
 **Julia reference kernel (proposed):** ADR-0009 proposes a Rust-managed Julia process,
-capability negotiation behind the versioned SciRes API, Jupyter-compatible execution
+capability negotiation behind the versioned Sigma API, Jupyter-compatible execution
 semantics where supported, and Arrow IPC as a separate typed data plane. It also defines
 the proposed boundary for converting zero-based CSC wire indices to Julia indexing.
 This is a planning proposal only: IJulia/Jupyter and Julia Arrow interoperability have
 not been verified, and no Julia kernel adapter exists yet.
 
 **Julia kernel contract:** The Julia kernel is the sole first-party interactive scripting
-runtime. Its adapter should negotiate the SciRes API and supported `scires.value` profile
+runtime. Its adapter should negotiate the Sigma API and supported `sigma.value` profile
 versions, report only capabilities it implements, correlate requests and outputs, and map
 execution, interruption, errors and shutdown into the host contract. External algorithm
 workers have a separate task-oriented contract; they do not become general-purpose
@@ -145,7 +145,7 @@ project's declared Julia environment when present, with user-level interpreter d
 and PATH discovery as possible fallbacks; do not silently install packages or change the
 project environment. Exact precedence, environment creation, version-manager support and
 lockfile policy remain open. External workers use explicitly configured runtimes and
-environments for their algorithms; SciRes should not imply a shared environment or a
+environments for their algorithms; Sigma should not imply a shared environment or a
 single cross-language package manager.
 
 **MATLAB source compatibility (planned):** MATLAB `.m` scripts are source input for a
@@ -159,13 +159,13 @@ running it. The initial proposed subset and its non-goals are specified in
 does not imply full MATLAB, toolbox, or Octave compatibility.
 
 **Visualization and debugging boundaries:** Kernels may emit structured MIME output,
-including the current `application/vnd.scires.plot+json` `PlotSpec`. `scires-app` should
+including the current `application/vnd.sigma.plot+json` `PlotSpec`. `sigma-app` should
 route validated plot specifications to a contributed `Renderer`; renderer choice and
 large-data handling remain separate from kernel execution. The current plot model embeds
 Float64 samples and has no Arrow-backed data reference. Debugging remains a DAP client
 boundary: the Julia adapter, kernel process and selected project environment must agree,
 but whether a debugger launches or attaches to a kernel and how a paused session affects
-console execution remain open. `scires-debug` currently provides domain state and ports,
+console execution remain open. `sigma-debug` currently provides domain state and ports,
 not concrete DAP or kernel integration.
 
 **Security and implementation status:** The manifest parser, validator and registry are
@@ -180,13 +180,13 @@ third-party executable distribution.
 
 ## 5. Plugins
 
-A plugin is a directory with a `scires-plugin.toml`:
+A plugin is a directory with a `sigma-plugin.toml`:
 
 ```toml
-id = "scires.python"
+id = "sigma.python"
 name = "Python support"
 version = "0.1.0"
-scires = "^0.1"
+sigma = "^0.1"
 runtime = "native" # first-party trusted adapter only
 activation = ["onLanguage:python"]
 
@@ -195,7 +195,7 @@ kernels = ["python"]
 commands = [{ id = "python.selectInterpreter", title = "Select Python interpreter" }]
 
 [dependencies]
-"scires.arrow" = "^0.1"
+"sigma.arrow" = "^0.1"
 ```
 
 Target lifecycle: `Installed → Enabled → Active → (Disabled | Failed)`. Activation is
@@ -209,7 +209,7 @@ policy, not currently enforced by the manifest parser or a runtime. See
 
 ## 5a. UI
 
-`scires-ui` is a pure, toolkit-agnostic model of the shell: a dock `Layout`
+`sigma-ui` is a pure, toolkit-agnostic model of the shell: a dock `Layout`
 (`left | center | right | bottom`) of `Panel`s and `Theme` design tokens. The default
 `Layout::scientific()` mirrors Spyder/RStudio: Files · Editor · Variables/Plots ·
 Console/Debugger. The UI must be Rust-native; the specific native toolkit remains open
@@ -223,7 +223,7 @@ with colour variables matching `Theme::dark()`.
 The IDE is a DAP client; each language may provide a DAP adapter (ADR-0004). A debug
 session should use the same selected runtime and project environment as the kernel it
 debugs, and its lifetime must be invalidated if that process exits or restarts.
-`scires-debug` models breakpoints and a session state machine, but it does not yet
+`sigma-debug` models breakpoints and a session state machine, but it does not yet
 integrate a concrete DAP adapter with a kernel. Whether Julia debugging launches a
 separate debuggee or attaches to the interactive kernel, and whether the REPL may be
 used while paused, remain open.
@@ -250,7 +250,7 @@ stateDiagram-v2
 | Specify the versioned kernel API: handshake, capabilities, request correlation, lifecycle, errors and output events | Keep process transport and language-specific details behind adapters | Planning; current `Kernel` trait is smaller than the proposed contract |
 | Validate the Julia reference boundary and environment policy (ADR-0009) | Demonstrate a supported Julia/Jupyter path and real Julia Arrow/CSC conversions before choosing its control transport | Proposed; interoperability unverified |
 | Implement the Julia process supervisor and adapter | API contract and feasibility gate above; environment discovery, cancellation, interrupt, restart and diagnostics | Not implemented |
-| Build the Rust-native workbench from the UI/UX spec | `scires-app` commands/events and stable kernel/output/transfer states; toolkit remains open | UI model only; no shell |
+| Build the Rust-native workbench from the UI/UX spec | `sigma-app` commands/events and stable kernel/output/transfer states; toolkit remains open | UI model only; no shell |
 | Connect variable, plot and debug panels | Kernel summaries and MIME events; Renderer contract; DAP capability/lifecycle alignment | Domain models/ports exist; integrations unimplemented |
 | Define plugin trust, runtime permissions, package/install and environment policy | Threat model, archive/signature policy and explicit process/WASM enforcement | Manifest/registry only; distribution and sandboxing unimplemented |
 | Define Python, R, and C/C++ external algorithm-worker contracts | Typed input/output boundary, lifecycle, error handling, and trust model | Later; not general-purpose scripting kernels |

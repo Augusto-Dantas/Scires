@@ -3,7 +3,7 @@
 **Status:** Accepted (implementation deferred)
 
 **Context:** ADR-0009 established the Julia reference-kernel boundary using the Jupyter
-messaging protocol behind **SciRes Kernel API v1**, with Apache Arrow IPC on a separate
+messaging protocol behind **Sigma Kernel API v1**, with Apache Arrow IPC on a separate
 data plane. An experimental implementation used a Python helper with `jupyter_client`
 and `pyzmq` to launch IJulia and relay requests over stdin/stdout JSON-lines. Those
 implementation files were removed in the architecture-phase rollback; this ADR records
@@ -33,7 +33,7 @@ Several concrete limitations of the Python bridge now block Phase 2 work:
 1. **Replace the Python bridge with direct Rust Jupyter/ZeroMQ transport** in the future
    Julia adapter, using pure-Rust `zeromq` and `tokio`.
 2. **Isolate the wire implementation behind an internal `transport` boundary** inside
-   `crates/scires-julia-kernel`. Prefer `jupyter-zmq-client` + `jupyter-protocol` (the
+   `crates/sigma-julia-kernel`. Prefer `jupyter-zmq-client` + `jupyter-protocol` (the
    `runtimed` ecosystem) when the workspace/crate MSRV and dependency constraints permit;
    otherwise implement a minimal pure-Rust Jupyter wire layer (`zeromq` + `hmac`/`sha2` +
    `tokio`) behind the same internal trait/module boundary so the public `JuliaKernel` API
@@ -45,16 +45,16 @@ Several concrete limitations of the Python bridge now block Phase 2 work:
 4. **Support concurrent interrupt and request correlation** using split async `shell`,
    `iopub`, and `control` ZeroMQ channels on `tokio`:
    - Correlate `iopub` outputs (including full MIME `Output::Display` payloads and
-     structured `ename`/`evalue` errors) and `shell` replies to SciRes `RequestId` values
+     structured `ename`/`evalue` errors) and `shell` replies to Sigma `RequestId` values
      via Jupyter `msg_id` / `parent_header.msg_id`.
    - Expose a thread-safe `KernelControl` handle so callers can issue interrupts while
      `execute` is blocked, sending `interrupt_request` on the `control` channel (supported
      by IJulia) with OS signal / process-termination escalation on timeout.
-5. **Keep `scires-kernel` pure and transport-agnostic.** The domain crate must remain free
+5. **Keep `sigma-kernel` pure and transport-agnostic.** The domain crate must remain free
    of `tokio`, ZeroMQ, I/O, and `arrow-*` dependencies; language-specific transport and
    encoding belong in adapters.
 6. **Keep external conformance tooling optional.** Any Python-based fixture may check
-   IJulia's upstream Jupyter protocol behavior, but it must not become a SciRes runtime
+   IJulia's upstream Jupyter protocol behavior, but it must not become a Sigma runtime
    dependency.
 
 **Alternatives considered:**
@@ -66,17 +66,17 @@ Several concrete limitations of the Python bridge now block Phase 2 work:
 | **Reliability** | Direct Rust → Julia supervision; explicit crash→`Failed` detection and timeout escalation | Same direct supervision and failure semantics | Direct supervision, but `!Send` `libzmq` sockets require thread-pinned workarounds | Double-hop Rust → Python → Julia process chain and per-start `installkernel` |
 | **Maintenance** | Active upstream (`runtimed` ecosystem) owns Jupyter wire types and signing | Small (~250 LOC) ZMTP/HMAC wire layer owned in-repo; no Python shim | Sporadic upstream maintenance on Rust `libzmq` bindings | High dual-language maintenance across Rust and Python |
 | **`unsafe_code = "forbid"`** | Compliant (zero workspace `unsafe`; crypto dep may use `ring`/`aws-lc-rs`) | Compliant (zero workspace `unsafe`; pure-Rust `hmac`/`sha2`) | Compliant in workspace, but wraps heavy C++ FFI in dependency | Compliant in workspace, but delegates runtime to Python/C extensions |
-| **MSRV** | Watch-out: `zeromq` 0.7 requires Rust ~1.89 vs. workspace `rust-version = "1.75"`; requires crate-local MSRV bump or fallback | Lower MSRV possible; isolates MSRV impact to `scires-julia-kernel` | Tied to C++ toolchain as well as Rust version | Adds Python version matrix on top of Rust MSRV |
+| **MSRV** | Watch-out: `zeromq` 0.7 requires Rust ~1.89 vs. workspace `rust-version = "1.75"`; requires crate-local MSRV bump or fallback | Lower MSRV possible; isolates MSRV impact to `sigma-julia-kernel` | Tied to C++ toolchain as well as Rust version | Adds Python version matrix on top of Rust MSRV |
 | **Async correlation & concurrent interrupt** | Native `tokio` split `shell`/`iopub`/`control` channels (`interrupt_request` + signal fallback) | Native `tokio` split `shell`/`iopub`/`control` channels (`interrupt_request` + signal fallback) | Awkward; `!Send` sockets resist ergonomic async splitting | Requires inventing a custom multiplexed async stdio protocol over the Python shim |
 
 **Consequences:**
 
 - The target design avoids making Python a runtime prerequisite for Julia users,
   simplifying packaging and cross-platform distribution.
-- `crates/scires-kernel` stays pure, synchronous/transport-agnostic at the domain
+- `crates/sigma-kernel` stays pure, synchronous/transport-agnostic at the domain
   boundary, and reusable for future Python, R, and C/C++ adapters without leaking ZeroMQ
   or `tokio` into domain crates.
-- `crates/scires-julia-kernel` will take on `tokio` and pure-Rust `zeromq` (plus either
+- `crates/sigma-julia-kernel` will take on `tokio` and pure-Rust `zeromq` (plus either
   `jupyter-zmq-client`/`jupyter-protocol` or `hmac`/`sha2`), and may declare a higher
   crate-local MSRV than the workspace baseline (`1.75`) if required by `zeromq`.
 - Arrow data-plane exchange remains separate from Jupyter JSON control messages (per

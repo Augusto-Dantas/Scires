@@ -1,21 +1,19 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/scires-core",
-    "crates/scires-kernel",
-    "crates/scires-debug",
-    "crates/scires-plugin",
-    "crates/scires-viz",
-    "crates/scires-ui",
-    "crates/scires-app",
+    "crates/sigma-core",
+    "crates/sigma-kernel",
+    "crates/sigma-debug",
+    "crates/sigma-plugin",
+    "crates/sigma-viz",
+    "crates/sigma-ui",
+    "crates/sigma-app",
 ]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.75"
 license = "MIT"
-repository = "https://github.com/Augusto-Dantas/scires"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
@@ -23,12 +21,12 @@ serde_json = "1"
 thiserror = "1"
 toml = "0.8"
 semver = { version = "1", features = ["serde"] }
-scires-core = { path = "crates/scires-core" }
-scires-kernel = { path = "crates/scires-kernel" }
-scires-debug = { path = "crates/scires-debug" }
-scires-plugin = { path = "crates/scires-plugin" }
-scires-viz = { path = "crates/scires-viz" }
-scires-ui = { path = "crates/scires-ui" }
+sigma-core = { path = "crates/sigma-core" }
+sigma-kernel = { path = "crates/sigma-kernel" }
+sigma-debug = { path = "crates/sigma-debug" }
+sigma-plugin = { path = "crates/sigma-plugin" }
+sigma-viz = { path = "crates/sigma-viz" }
+sigma-ui = { path = "crates/sigma-ui" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

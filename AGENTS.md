@@ -1,26 +1,26 @@
 # AGENTS.md
 
-Instructions for AI coding agents working in the **SciRes** repository.
+Instructions for AI coding agents working in the **Sigma** repository.
 
 ## Project Overview
 
-**SciRes** is a scientific computing environment centred on **Julia** (with polyglot support for Python, R, C/C++), written in **Rust** using a hexagonal (ports-and-adapters) architecture. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full design.
+**Sigma** is a scientific computing environment centred on **Julia** (with polyglot support for Python, R, C/C++), written in **Rust** using a hexagonal (ports-and-adapters) architecture. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full design.
 
 ## Workspace Layout
 
 | Crate | Role |
 |-------|------|
-| `crates/scires-core` | Domain model: `Language`, `Value`, `Variable`, `Workspace`, `DomainEvent`, `EventBus` |
-| `crates/scires-kernel` | `Kernel` / `KernelFactory` ports, `KernelManager`, and `mock::EchoKernel` |
-| `crates/scires-debug` | `DebugSession` state machine, `BreakpointStore`, `DebugAdapter` port |
-| `crates/scires-plugin` | `PluginManifest` (`scires-plugin.toml`), `PluginRegistry`, dependency resolution |
-| `crates/scires-viz` | Declarative `PlotSpec` and `Renderer` port |
-| `crates/scires-ui` | Toolkit-agnostic UI model: dock `Layout`, `Panel`, `Theme` tokens |
-| `crates/scires-app` | Application facade (`App`, `Command`, `Reply`) wiring domain crates together |
+| `crates/sigma-core` | Domain model: `Language`, `Value`, `Variable`, `Workspace`, `DomainEvent`, `EventBus` |
+| `crates/sigma-kernel` | `Kernel` / `KernelFactory` ports, `KernelManager`, and `mock::EchoKernel` |
+| `crates/sigma-debug` | `DebugSession` state machine, `BreakpointStore`, `DebugAdapter` port |
+| `crates/sigma-plugin` | `PluginManifest` (`sigma-plugin.toml`), `PluginRegistry`, dependency resolution |
+| `crates/sigma-viz` | Declarative `PlotSpec` and `Renderer` port |
+| `crates/sigma-ui` | Toolkit-agnostic UI model: dock `Layout`, `Panel`, `Theme` tokens |
+| `crates/sigma-app` | Application facade (`App`, `Command`, `Reply`) wiring domain crates together |
 
 ## Key Rules & Boundaries
 
-- **Keep domain crates pure**: `scires-core`, `scires-kernel`, `scires-debug`, `scires-plugin`, and `scires-viz` must stay free of I/O, UI, and runtime-specific code.
+- **Keep domain crates pure**: `sigma-core`, `sigma-kernel`, `sigma-debug`, `sigma-plugin`, and `sigma-viz` must stay free of I/O, UI, and runtime-specific code.
 - **Ports and adapters**: Model external capabilities as traits in domain crates; implement concrete adapters in plugins.
 - **No `unsafe`**: `unsafe_code = "forbid"` is enforced workspace-wide in [`Cargo.toml`](Cargo.toml).
 - **Follow the style guide**: Adhere to [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md).

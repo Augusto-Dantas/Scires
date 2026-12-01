@@ -1,0 +1,14 @@
+[package]
+name = "sigma-debug"
+description = "Debugger domain for Sigma (DAP-style)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sigma-core.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

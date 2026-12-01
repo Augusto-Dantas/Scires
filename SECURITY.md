@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-SciRes is currently in active early development (`0.1.x`). Security fixes are
+Sigma is currently in active early development (`0.1.x`). Security fixes are
 applied to the latest commit on `main` and upcoming minor releases.
 
 | Version | Supported          |
@@ -19,10 +19,10 @@ Instead, please report them privately using one of the following channels:
 
 1. **GitHub Security Advisories** (preferred):
    Open a private advisory at
-   <https://github.com/Augusto-Dantas/Scires/security/advisories/new>.
+   <https://github.com/Augusto-Dantas/Sigma/security/advisories/new>.
 2. **Email**:
    Send an email to [augusto.p.dantas8@gmail.com](mailto:augusto.p.dantas8@gmail.com)
-   with the subject line `[SECURITY] SciRes: <brief description>`.
+   with the subject line `[SECURITY] Sigma: <brief description>`.
 
 Please include as much of the following information as possible to help us
 reproduce and resolve the issue quickly:

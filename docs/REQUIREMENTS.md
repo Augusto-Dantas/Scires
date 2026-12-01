@@ -1,11 +1,11 @@
-# SciRes System Requirements
+# Sigma System Requirements
 
 **Status:** proposed product baseline for the MVP. These requirements describe desired
 behavior; they do not imply that the integrations have already been implemented.
 
 ## 1. Purpose and scope
 
-SciRes should be an open-source alternative to MATLAB for scientific computing, enabling
+Sigma should be an open-source alternative to MATLAB for scientific computing, enabling
 reuse of existing algorithms through translation of supported MATLAB code, task execution
 in external runtimes, and integration with compiled libraries. Compatibility will be
 incremental and verifiable; the product must not imply general MATLAB compatibility when
@@ -13,7 +13,7 @@ only a subset is available.
 
 **MVP** means the first usable product release. Requirements marked MVP define the initial
 scope; open decisions must be settled before implementing the corresponding integration.
-Code distributed as SciRes must comply with the license declared in the repository, and
+Code distributed as Sigma must comply with the license declared in the repository, and
 dependencies included in distributions must permit that form of distribution.
 
 ## 2. Functional requirements
@@ -28,7 +28,7 @@ dependencies included in distributions must permit that form of distribution.
 | RUN-002 | MVP | Python, R, and C/C++ may be used for explicit algorithmic tasks through external processes. These integrations must not be presented as interactive consoles equivalent to the Julia console. |
 | RUN-003 | MVP | Each runtime's state must remain associated with its process and namespace. The system must not present the languages as if they automatically shared memory or variables. |
 | RUN-004 | MVP | Kernel and worker contracts must use a versioned handshake and capability negotiation. Incompatible major versions must be rejected; additive minor-version capabilities may be used only when advertised by the peer. |
-| RUN-005 | MVP | Runtime resolution must prefer the environment declared by the project, then an explicitly user-selected executable/environment, then a visible PATH fallback. The selected runtime/environment must be shown before launch. SciRes must not silently install dependencies, modify project files, or switch runtimes after a failure. |
+| RUN-005 | MVP | Runtime resolution must prefer the environment declared by the project, then an explicitly user-selected executable/environment, then a visible PATH fallback. The selected runtime/environment must be shown before launch. Sigma must not silently install dependencies, modify project files, or switch runtimes after a failure. |
 | RUN-006 | MVP | Kernel interruption must use a thread-safe control handle independent of the mutable execution call. Blocking execution must run off the UI thread. |
 
 ### MATLAB compatibility
@@ -50,7 +50,7 @@ a claim that transpilation already works.
 | ID | Priority | Requirement |
 |----|----------|-------------|
 | INT-001 | MVP | Calls to external workers must have explicit tasks, inputs, outputs, and errors; they must not imply a shared namespace across languages. |
-| INT-002 | MVP | Every native library integration must use a library-specific adapter in a separate worker. SciRes must not load arbitrary libraries into the IDE process or guess a library's API from its binary. |
+| INT-002 | MVP | Every native library integration must use a library-specific adapter in a separate worker. Sigma must not load arbitrary libraries into the IDE process or guess a library's API from its binary. |
 | INT-003 | MVP | The adapter-facing native boundary must use a narrow C-compatible wrapper with fixed-width types, explicit buffer lengths, and status codes. C++ libraries must provide a C-compatible shim; Rust/C++ types and exceptions must not cross the boundary. |
 | INT-004 | MVP | The library format must match the platform: `.so` on Linux, `.dll` on Windows, and `.dylib` on macOS, when a compatible artifact and ABI are available. The same native binary must not be assumed to work across all operating systems. |
 | INT-005 | MVP | Transfers between processes must use copy-based Apache Arrow IPC with the initial value profile defined below. Unsupported values must be rejected explicitly; the system must not silently coerce data, densify sparse values, or substitute a variable preview for its payload. |

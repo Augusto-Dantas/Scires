@@ -2,9 +2,9 @@
 
 **Status:** Proposed (implementation deferred)
 
-**Context:** SciRes is a Julia-centered scientific-computing environment with a
+**Context:** Sigma is a Julia-centered scientific-computing environment with a
 Rust-native IDE. Julia is its only first-party interactive scripting runtime. MATLAB
-users need a migration path for a useful subset of existing scripts, but SciRes will not
+users need a migration path for a useful subset of existing scripts, but Sigma will not
 ship or supervise a MATLAB runtime. Python, R, and C/C++ remain external algorithm
 workers, not equivalent interactive scripting environments.
 
@@ -17,7 +17,7 @@ and report unsupported syntax at the original source location.
 **Decision (proposed):**
 
 1. **Treat `.m` files as source input, not a runtime selection.** Opening or running a
-   MATLAB file does not create a MATLAB kernel, add MATLAB to `scires_core::Language`, or
+   MATLAB file does not create a MATLAB kernel, add MATLAB to `sigma_core::Language`, or
    change Julia's status as the only first-party script runtime.
 2. **Translate before execution.** The planned flow is:
    - A user explicitly requests preview/transpile or Run File on an `.m` source file.
@@ -69,10 +69,10 @@ and report unsupported syntax at the original source location.
 - Julia package and toolbox equivalents are not inferred. A syntactically valid
   translation can still require a separately installed Julia package or manual rewrite.
 
-**Integration boundary:** `scires-app` owns the explicit import/preview/run intent and
+**Integration boundary:** `sigma-app` owns the explicit import/preview/run intent and
 chooses the Julia execution path. The translator emits Julia text and diagnostics; it
 does not access the filesystem, start a kernel, load MATLAB libraries, or resolve Julia
-packages. `scires-kernel` continues to execute Julia only. MATLAB support must not be
+packages. `sigma-kernel` continues to execute Julia only. MATLAB support must not be
 modeled as a kernel factory, plugin-provided language runtime, or parallel interpreter.
 Any future external algorithm worker call remains a distinct explicit typed
 input/output operation.
