@@ -27,6 +27,8 @@ dependencies included in distributions must permit that form of distribution.
 | RUN-001 | MVP | Julia must be the only first-party interactive scripting runtime, including the primary console. |
 | RUN-002 | MVP | Python, R, and C/C++ may be used for explicit algorithmic tasks through external processes. These integrations must not be presented as interactive consoles equivalent to the Julia console. |
 | RUN-003 | MVP | Each runtime's state must remain associated with its process and namespace. The system must not present the languages as if they automatically shared memory or variables. |
+| RUN-004 | MVP | Kernel and worker contracts must use a versioned handshake and capability negotiation. Incompatible major versions must be rejected; additive minor-version capabilities may be used only when advertised by the peer. |
+| RUN-005 | MVP | Runtime resolution must prefer the environment declared by the project, then an explicitly user-selected executable/environment, then a visible PATH fallback. The selected runtime/environment must be shown before launch. SciRes must not silently install dependencies, modify project files, or switch runtimes after a failure. |
 
 ### MATLAB compatibility
 
@@ -47,13 +49,24 @@ a claim that transpilation already works.
 | ID | Priority | Requirement |
 |----|----------|-------------|
 | INT-001 | MVP | Calls to external workers must have explicit tasks, inputs, outputs, and errors; they must not imply a shared namespace across languages. |
-| INT-002 | MVP | Native libraries must expose a documented C ABI and be accessed through a separate worker. The system must not load arbitrary libraries into the IDE process. |
-| INT-003 | MVP | The library format must match the platform: `.so` on Linux, `.dll` on Windows, and `.dylib` on macOS, when a compatible artifact and ABI are available. The same native binary must not be assumed to work across all operating systems. |
-| INT-004 | MVP | Transfers between processes must be explicit and typed. A variable description or preview is not a substitute for the original data; failures and incompatible values must be reported without silent coercion or data loss. |
+| INT-002 | MVP | Every native library integration must use a library-specific adapter in a separate worker. SciRes must not load arbitrary libraries into the IDE process or guess a library's API from its binary. |
+| INT-003 | MVP | The adapter-facing native boundary must use a narrow C-compatible wrapper with fixed-width types, explicit buffer lengths, and status codes. C++ libraries must provide a C-compatible shim; Rust/C++ types and exceptions must not cross the boundary. |
+| INT-004 | MVP | The library format must match the platform: `.so` on Linux, `.dll` on Windows, and `.dylib` on macOS, when a compatible artifact and ABI are available. The same native binary must not be assumed to work across all operating systems. |
+| INT-005 | MVP | Transfers between processes must use copy-based Apache Arrow IPC with the initial value profile defined below. Unsupported values must be rejected explicitly; the system must not silently coerce data, densify sparse values, or substitute a variable preview for its payload. |
+| INT-006 | MVP | Every transfer must carry a versioned profile and request ID, identify its source and target, and include enough schema metadata to validate value kind, type, shape, and payload size before delivery. Unknown required metadata or incompatible profiles must be rejected. |
+| INT-007 | MVP | Transfers must enforce configurable resource safeguards and report limit failures explicitly. Numeric size caps must be set from benchmark results. Cancellation must be exposed only when the transport can stop safely and report the outcome. |
 
-The transfer format, metadata envelope, worker protocol, and ABI details still require
-specification and validation. Arrow IPC is the architecture's preferred initial
-representation, but it is not yet a finalized requirement or implemented integration.
+The initial Arrow IPC profile covers dense N-dimensional arrays of fixed-width numeric
+or Boolean values; UTF-8 strings; rectangular tables with supported primitive columns;
+complex values represented as real/imaginary pairs; and sparse matrices in compressed
+sparse column (CSC) form with Int64 offsets and indices, shape metadata, and zero-based
+wire indices. Sparse values must not be silently densified. Runtime objects, functions,
+pointers, device-memory values, ragged arrays, and values without a defined mapping remain
+kernel-local unless an explicit conversion is later specified.
+
+Arrow IPC is the selected initial representation, but the codec and interoperability
+fixtures are not implemented. Shared-memory transport is deferred until benchmarks and
+buffer ownership, lifetime, cleanup, and failure recovery rules justify it.
 
 ## 3. Compatibility and quality requirements
 
@@ -62,8 +75,11 @@ representation, but it is not yet a finalized requirement or implemented integra
 | QA-001 | MVP | Compatibility must be demonstrated by automated reference cases, not merely by syntactic similarity or documentation. |
 | QA-002 | MVP | Numerical tests must record the appropriate tolerance for each case. The system must not promise results identical to MATLAB for all programs or features. |
 | QA-003 | MVP | When a MATLAB or Octave reference runtime is available for a case, its results may be used for comparison. Cases without such a runtime must clearly identify the source of their expected results. |
+| QA-004 | MVP | Before freezing worker wire framing, a vertical prototype must demonstrate version negotiation, an Arrow request/response round trip, request correlation, explicit failures, process-exit handling, and interruption behavior. The chosen protocol must then be verified on each supported operating system. |
+| QA-005 | MVP | Performance benchmarks must cover interactive-sized transfers and larger scientific datasets, and measure latency, throughput, and memory use. Numeric targets must be based on measured baselines rather than assumed in advance. |
 | REL-001 | MVP | Kernel or worker failures must be detectable and must not be reported as successful execution. Process separation is a failure boundary, not a security sandbox. |
 | REL-002 | MVP | Runtime selection or an unavailable platform-compatible library must produce an explicit error; there must be no silent fallback to another language or implementation. |
+| REL-003 | MVP | Project code and worker tasks must execute only after an explicit user action. Third-party executable plugins and untrusted native libraries must remain disabled until a trust and permission policy is implemented and enforced. |
 
 ### Minimum acceptance criteria
 
@@ -74,8 +90,13 @@ representation, but it is not yet a finalized requirement or implemented integra
   specified per case.
 - **Workers and transfers:** fixtures must cover supported values, type/shape preservation,
   runtime failures, and explicit rejection of unmapped inputs.
-- **Native libraries:** fixtures must exercise the C ABI in a separate process on each
-  supported platform and confirm that worker failures are reported to the host.
+- **Protocol prototype:** demonstrate the QA-004 behaviors before selecting final wire
+  framing; then verify the protocol across Windows, Linux, and macOS.
+- **Native libraries:** fixtures must exercise each library-specific adapter through the
+  narrow C-compatible boundary in a separate process and confirm that worker failures are
+  reported to the host.
+- **Performance:** publish benchmark baselines for the QA-005 workload classes before
+  setting numeric latency, throughput, memory, or payload-size targets.
 - **Cross-platform distribution:** each release that claims support for an operating
   system must have a build and startup check on that system.
 
@@ -92,21 +113,32 @@ claims:
 - Loading arbitrary native libraries directly into the IDE process.
 - A namespace, heap, or set of variables automatically shared across languages.
 
-## 5. Open decisions
+## 5. Settled baseline and remaining decisions
 
-These decisions must be closed through ADRs, prototypes, or fixtures before committing to
-the corresponding implementation:
+The MVP baseline adopts the bounded MATLAB syntax subset proposed in
+[ADR-0011](adr/0011-matlab-to-julia-transpilation.md); any expansion requires fixtures
+and Julia execution validation. The runtime resolution order, versioned capability
+handshake, copy-based Arrow IPC profile, transfer envelope, native adapter boundary, and
+initial trust restrictions are specified above.
 
-1. Exact grammar, semantics, diagnostics, and limits of the supported MATLAB subset.
-2. Versioning and evolution policy for the kernel and worker contracts.
-3. Transfer format, metadata envelope, size limits, and cancellation behavior. Evaluate
-   Arrow IPC through prototypes and interoperability tests.
-4. C ABI, permitted types, calling convention, and worker communication protocol.
-5. Discovery and selection of Julia/Python/R runtimes and environments, without silently
-   changing projects or installing dependencies.
-6. Trust, permissions, and risk-mitigation policy for project code, plugins, workers, and
-   native libraries. Process separation must not be treated as security isolation.
-7. Measurable performance, memory-usage, and resource-limit targets.
+The following details remain open and must be resolved through ADRs, prototypes,
+benchmarks, or fixtures before the related behavior is frozen or distributed:
+
+1. **Worker wire framing:** choose the exact control/data transport only after the
+   QA-004 vertical prototype passes. Do not equate the plugin JSON-RPC protocol with a
+   kernel or worker protocol.
+2. **Native ABI signatures:** define adapter entry points, calling convention, supported
+   C-level value mappings, and library-specific ownership/lifetime rules. The narrow C
+   boundary above is required; exact signatures are not yet selected.
+3. **Runtime compatibility matrix:** identify supported Julia, Python, and R versions and
+   the precise project-environment discovery rules. The precedence and no-silent-mutation
+   policy in RUN-005 are already settled.
+4. **Resource and performance thresholds:** set numeric transfer caps, latency,
+   throughput, and memory targets only after QA-005 benchmarks establish representative
+   baselines.
+5. **Trust enforcement:** define and implement permissions, approval, and distribution
+   controls before enabling third-party executable plugins or untrusted native libraries.
+   Process isolation alone is not sufficient.
 
 ## 6. References
 
