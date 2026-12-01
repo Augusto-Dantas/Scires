@@ -6,18 +6,20 @@
    language runtimes. Adapters implement traits defined in the domain.
 2. **Rust-native IDE and orchestration** — the IDE shell and application orchestration
    are Rust. The native UI toolkit is not yet selected.
-3. **Process isolation for language runtimes** — the target architecture runs Julia,
-   Python and R kernels, and compiled C/C++ tasks, in separate worker processes. This is
-   a crash boundary, not by itself a security sandbox; concrete supervisors are not yet
-   implemented.
-4. **Versioned kernel boundary** — a versioned SciRes kernel API defines host/kernel
+3. **Julia-first execution** — Julia is SciRes' only first-party interactive scripting
+   runtime. Python, R, and C/C++ are external algorithm workers invoked for explicit
+   specialized or legacy tasks, not equivalent scripting kernels.
+4. **Process isolation** — Julia and external algorithm workers run in separate processes.
+   This is a crash boundary, not by itself a security sandbox; concrete supervisors are
+   not yet implemented.
+5. **Versioned kernel boundary** — a versioned SciRes kernel API defines host/kernel
    capabilities. Jupyter-compatible messaging is used where it fits; small control
    messages use JSON or Protobuf.
-5. **Plugins contribute; kernels execute** — plugins declare and register capabilities.
+6. **Plugins contribute; runtimes execute** — plugins declare and register capabilities.
    A language kernel is a separately supervised runtime session, not the plugin's own
    execution protocol or process.
-6. **Event driven** — state changes publish `DomainEvent`s; UI views subscribe.
-7. **Trust is explicit** — packaging, process separation and manifest validation do not
+7. **Event driven** — state changes publish `DomainEvent`s; UI views subscribe.
+8. **Trust is explicit** — packaging, process separation and manifest validation do not
    imply sandboxing, permissions enforcement or trust. Security policy must be explicit.
 
 ## 2. High-level view
@@ -31,11 +33,14 @@ flowchart TD
     APP --> PLG["scires-plugin (manifest, registry)"]
     APP --> VIZ["scires-viz (plot spec)"]
     PLG -->|"registers kernel factories"| KER
-    APP --> XFER["typed transfer service (Arrow IPC, copies)"]
+    APP --> MAT["MATLAB source import (.m)"]
+    MAT --> TR["MATLAB-to-Julia translator (planned, Rust)"]
+    TR --> JL
+    APP --> XFER["typed input/output transfer boundary (planned)"]
     KER --> JL["Julia kernel (separate process)"]
-    KER --> PY["Python kernel (separate process)"]
-    KER --> R["R kernel (separate process)"]
-    KER --> CC["C/C++ kernel / task worker (separate process)"]
+    APP --> PY["Python algorithm worker (separate process)"]
+    APP --> R["R algorithm worker (separate process)"]
+    APP --> CC["C/C++ algorithm worker (separate process)"]
     JL --> XFER
     PY --> XFER
     R --> XFER
@@ -49,6 +54,7 @@ flowchart TD
 |---------|-------|--------------|
 | Workspace | `scires-core` | `Workspace`, `Variable`, `Value`, `Language` |
 | Execution | `scires-kernel` | `Kernel`, `KernelFactory`, `KernelManager`, `ExecuteRequest` |
+| Source compatibility | Planned Rust translator | Bounded MATLAB syntax to Julia source and diagnostics; no MATLAB execution |
 | Transfer | Planned boundary | Versioned typed values; Arrow IPC is the preferred initial representation |
 | Debugging | `scires-debug` | `DebugSession`, `DebugState`, `Breakpoint`, `DebugAdapter` |
 | Extensibility | `scires-plugin` | `PluginManifest`, `Contributions`, `PluginRegistry` |
@@ -59,20 +65,22 @@ The transfer codec is not yet implemented. Format-specific types should remain o
 
 ## 4. Polyglot model
 
-Each language is a `Kernel` registered by a plugin through a `KernelFactory`. Rust
-orchestrates a project workspace, but each kernel owns its own runtime state and variable
-namespace. The workspace is not a shared variable namespace or shared heap: values move
-between kernels only through explicit, typed transfer requests. `Value` summaries (type,
-shape and preview) support the variable explorer; a summary is not the transferred data.
+Julia is the only first-party interactive script kernel. Python, R, and C/C++ code may be
+invoked as external algorithm workers for explicit tasks; they are not parallel REPLs or
+first-party scripting environments. Rust orchestrates the project workspace and each
+process owns its state. The workspace is not a shared variable namespace or shared heap:
+data crosses the Julia/worker boundary only through explicit, typed request and result
+transfers. `Value` summaries (type, shape and preview) support the variable explorer; a
+summary is not the transferred data.
 
-**Plugin and kernel boundary:** A plugin packages host-side contributions and may
-register a `KernelFactory`; the kernel is the language runtime session supervised by the
-host. The `process` plugin runtime (JSON-RPC over stdio) is not the Jupyter/SciRes kernel
-protocol. A Julia adapter may be a trusted host-side integration that launches a separate
-Julia process, but Julia code and project scripts must not execute inside the IDE process.
-The same distinction applies to Python and R. Compiled C/C++ tasks use worker processes
-and need not behave like persistent interactive REPLs; whether they share the complete
-kernel API or only its task/capability subset remains open.
+**Plugin and runtime boundary:** A plugin packages host-side contributions and may
+register a `KernelFactory`; the Julia kernel is the interactive script runtime supervised
+by the host. The `process` plugin runtime (JSON-RPC over stdio) is not the Jupyter/SciRes
+kernel protocol. A Julia adapter may be a trusted host-side integration that launches a
+separate Julia process, but Julia code and project scripts must not execute inside the IDE
+process. Python, R, and C/C++ integrations are algorithm workers with explicit inputs and
+outputs, not equivalent language kernels. They should expose only the task capabilities
+needed by their algorithms rather than inheriting an interactive-kernel contract.
 
 **Apache Arrow IPC is the preferred initial interchange representation.** Start with
 copy-based transport. The initial transferable set is:
@@ -104,11 +112,12 @@ define buffer ownership, lifetime, cross-process cleanup and failure recovery fi
 No Arrow codec, interoperability fixture or benchmark is included in this architecture
 phase; format and runtime interoperability remain unvalidated.
 
-The versioned SciRes kernel API (ADR-0002, refined in ADR-0008) is the compatibility boundary.
-Jupyter-compatible messaging is used where it fits, with small JSON or Protobuf control
-messages. Arrow IPC is the initial typed data representation rather than an implicit
-shared namespace. Compiled C/C++ tasks run in isolated workers; the IDE must not load
-arbitrary native libraries into its process.
+The versioned SciRes kernel API (ADR-0002, refined in ADR-0008) is the Julia-kernel
+compatibility boundary. Jupyter-compatible messaging is used where it fits, with small
+JSON or Protobuf control messages. Arrow IPC is the planned typed data representation
+rather than an implicit shared namespace. External algorithm workers use explicit,
+typed inputs and outputs; the IDE must not load arbitrary native libraries into its
+process.
 
 The transfer codec, process transport, kernel lifecycle and language-specific adapters
 remain unimplemented.
@@ -120,21 +129,31 @@ the proposed boundary for converting zero-based CSC wire indices to Julia indexi
 This is a planning proposal only: IJulia/Jupyter and Julia Arrow interoperability have
 not been verified, and no Julia kernel adapter exists yet.
 
-**Generalizable kernel contract:** Julia is the first adapter candidate, not a special
-shared runtime. A future adapter should negotiate the SciRes API and supported
-`scires.value` profile versions, report only capabilities it implements, correlate
-requests and outputs, and map execution, interruption, errors and shutdown into the host
-contract. Each runtime may use a different underlying protocol; Jupyter compatibility
-is an adapter choice, not a requirement imposed on every language. No Python, R or C/C++
-language-specific runtime adapter is implemented.
+**Julia kernel contract:** The Julia kernel is the sole first-party interactive scripting
+runtime. Its adapter should negotiate the SciRes API and supported `scires.value` profile
+versions, report only capabilities it implements, correlate requests and outputs, and map
+execution, interruption, errors and shutdown into the host contract. External algorithm
+workers have a separate task-oriented contract; they do not become general-purpose
+Python, R, or C/C++ scripting kernels.
 
 **Project environments (proposed):** Resolve the Julia executable and project environment
 explicitly and show the selected runtime/environment before starting a kernel. Prefer a
 project's declared Julia environment when present, with user-level interpreter defaults
 and PATH discovery as possible fallbacks; do not silently install packages or change the
 project environment. Exact precedence, environment creation, version-manager support and
-lockfile policy remain open. Other languages should keep their native environment models
-behind their adapters rather than imposing a single cross-language package manager.
+lockfile policy remain open. External workers use explicitly configured runtimes and
+environments for their algorithms; SciRes should not imply a shared environment or a
+single cross-language package manager.
+
+**MATLAB source compatibility (planned):** MATLAB `.m` scripts are source input for a
+bounded MATLAB-to-Julia transpiler, not a MATLAB runtime or a second scripting language.
+The intended path is `.m` source → syntax-aware parse and validation → Julia source →
+normal Julia-kernel execution on an explicit user action. The translator belongs in the
+Rust application boundary and the Julia kernel receives only Julia; it must not recognize
+or execute MATLAB syntax. An import/preview action may expose translated Julia without
+running it. The initial proposed subset and its non-goals are specified in
+[ADR-0011](adr/0011-matlab-to-julia-transpilation.md). This capability is planned and
+does not imply full MATLAB, toolbox, or Octave compatibility.
 
 **Visualization and debugging boundaries:** Kernels may emit structured MIME output,
 including the current `application/vnd.scires.plot+json` `PlotSpec`. `scires-app` should
@@ -221,6 +240,8 @@ stateDiagram-v2
 | Work | Depends on / exit gate | Status |
 |------|------------------------|--------|
 | Core ports/mocks, plugin manifest/registry and plot model | Unit tests | Implemented; no concrete runtime adapter |
+| Specify bounded MATLAB-to-Julia source compatibility | Define grammar, explicit exclusions, source diagnostics, and Julia-boundary integration in ADR-0011 | Proposed; no compatibility or runtime claim |
+| Implement MATLAB-to-Julia transpilation | Parser/AST fixtures, rejection tests, and execution validation against a pinned Julia runtime | Deferred; planned only |
 | Define a versioned typed transfer profile | Specify value coverage, metadata, errors and conformance fixtures | Proposed; codec and fixtures not present |
 | Specify the versioned kernel API: handshake, capabilities, request correlation, lifecycle, errors and output events | Keep process transport and language-specific details behind adapters | Planning; current `Kernel` trait is smaller than the proposed contract |
 | Validate the Julia reference boundary and environment policy (ADR-0009) | Demonstrate a supported Julia/Jupyter path and real Julia Arrow/CSC conversions before choosing its control transport | Proposed; interoperability unverified |
@@ -228,7 +249,7 @@ stateDiagram-v2
 | Build the Rust-native workbench from the UI/UX spec | `scires-app` commands/events and stable kernel/output/transfer states; toolkit remains open | UI model only; no shell |
 | Connect variable, plot and debug panels | Kernel summaries and MIME events; Renderer contract; DAP capability/lifecycle alignment | Domain models/ports exist; integrations unimplemented |
 | Define plugin trust, runtime permissions, package/install and environment policy | Threat model, archive/signature policy and explicit process/WASM enforcement | Manifest/registry only; distribution and sandboxing unimplemented |
-| Add Python and R adapters; define the C/C++ task-worker subset | Shared API conformance suite plus Julia reference implementation | Later; no interoperability claims |
+| Define Python, R, and C/C++ external algorithm-worker contracts | Typed input/output boundary, lifecycle, error handling, and trust model | Later; not general-purpose scripting kernels |
 
 UI/UX design can proceed in parallel with kernel API and Julia feasibility work; the live
 shell should not assume transport-specific behavior. Third-party plugin distribution
