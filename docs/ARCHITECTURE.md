@@ -120,7 +120,10 @@ typed inputs and outputs; the IDE must not load arbitrary native libraries into 
 process.
 
 The transfer codec, process transport, kernel lifecycle and language-specific adapters
-remain unimplemented.
+remain unimplemented. The current kernel and app dispatch APIs are synchronous; UI callers
+must run blocking execution off the UI thread. `KernelInterrupt` provides a separate
+thread-safe control handle so interruption does not need to borrow a kernel during
+execution; no concrete Julia interrupt adapter exists yet.
 
 **Julia reference kernel (proposed):** ADR-0009 proposes a Rust-managed Julia process,
 capability negotiation behind the versioned SciRes API, Jupyter-compatible execution
@@ -167,13 +170,13 @@ not concrete DAP or kernel integration.
 
 **Security and implementation status:** The manifest parser, validator and registry are
 implemented; plugin loading, package installation, WASM hosting, process supervision,
-trust prompts, permission enforcement and resource limits are not. `Runtime::Native` is
-the current manifest deserialization default, so documentation that calls WASM the
-third-party default describes a target policy, not enforced behavior. Native plugins
-must be treated as trusted host code. Separate kernel or plugin processes limit crash
-impact but do not prevent filesystem, network or secret access. WASM capability
-restrictions, process-plugin approval, archive extraction safety, signatures and update
-trust policy need implementation and threat review before third-party distribution.
+trust prompts, permission enforcement and resource limits are not. The manifest requires an explicit `runtime`; omission is a parse error. Native plugins
+are first-party trusted host code only, and the manifest-based registry rejects native
+plugins because it cannot establish trusted host provenance. Separate kernel or plugin
+processes limit crash impact but do not prevent filesystem, network or secret access.
+WASM capability restrictions, process-plugin approval, archive extraction safety,
+signatures and update trust policy need implementation and threat review before
+third-party executable distribution.
 
 ## 5. Plugins
 
@@ -184,6 +187,7 @@ id = "scires.python"
 name = "Python support"
 version = "0.1.0"
 scires = "^0.1"
+runtime = "native" # first-party trusted adapter only
 activation = ["onLanguage:python"]
 
 [contributes]

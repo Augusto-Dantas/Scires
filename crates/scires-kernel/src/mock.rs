@@ -1,10 +1,11 @@
 //! In-process test double kernel that echoes code back. Useful for tests and demos.
 
 use crate::{
-    ExecuteRequest, ExecuteResult, Kernel, KernelError, KernelFactory, KernelInfo, KernelStatus,
-    Output,
+    ExecuteRequest, ExecuteResult, Kernel, KernelError, KernelFactory, KernelInfo, KernelInterrupt,
+    KernelStatus, Output,
 };
 use scires_core::{Language, Value, Variable};
+use std::sync::Arc;
 
 /// Kernel that echoes code to stdout and treats `name = int` lines as assignments.
 pub struct EchoKernel {
@@ -51,6 +52,10 @@ impl Kernel for EchoKernel {
         Ok(())
     }
 
+    fn interrupt_handle(&self) -> Arc<dyn KernelInterrupt> {
+        Arc::new(EchoKernelInterrupt)
+    }
+
     fn execute(&mut self, req: &ExecuteRequest) -> Result<ExecuteResult, KernelError> {
         self.ensure_idle()?;
         if req.code.trim_start().starts_with("error(") {
@@ -78,16 +83,20 @@ impl Kernel for EchoKernel {
         })
     }
 
-    fn interrupt(&mut self) -> Result<(), KernelError> {
-        Ok(())
-    }
-
     fn variables(&mut self) -> Result<Vec<Variable>, KernelError> {
         Ok(self.vars.clone())
     }
 
     fn shutdown(&mut self) -> Result<(), KernelError> {
         self.status = KernelStatus::Dead;
+        Ok(())
+    }
+}
+
+struct EchoKernelInterrupt;
+
+impl KernelInterrupt for EchoKernelInterrupt {
+    fn interrupt(&self) -> Result<(), KernelError> {
         Ok(())
     }
 }

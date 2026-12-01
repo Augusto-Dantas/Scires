@@ -29,6 +29,7 @@ dependencies included in distributions must permit that form of distribution.
 | RUN-003 | MVP | Each runtime's state must remain associated with its process and namespace. The system must not present the languages as if they automatically shared memory or variables. |
 | RUN-004 | MVP | Kernel and worker contracts must use a versioned handshake and capability negotiation. Incompatible major versions must be rejected; additive minor-version capabilities may be used only when advertised by the peer. |
 | RUN-005 | MVP | Runtime resolution must prefer the environment declared by the project, then an explicitly user-selected executable/environment, then a visible PATH fallback. The selected runtime/environment must be shown before launch. SciRes must not silently install dependencies, modify project files, or switch runtimes after a failure. |
+| RUN-006 | MVP | Kernel interruption must use a thread-safe control handle independent of the mutable execution call. Blocking execution must run off the UI thread. |
 
 ### MATLAB compatibility
 

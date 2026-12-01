@@ -1,4 +1,4 @@
-use crate::{PluginError, PluginManifest};
+use crate::{PluginError, PluginManifest, Runtime};
 use semver::Version;
 use std::collections::{BTreeMap, HashSet};
 
@@ -43,11 +43,16 @@ impl PluginRegistry {
     ///
     /// Returns [`PluginError::Invalid`] if the manifest is invalid,
     /// [`PluginError::AlreadyInstalled`] if the id is already registered, or
-    /// [`PluginError::IncompatibleHost`] if the host version does not match.
+    /// [`PluginError::IncompatibleHost`] if the host version does not match, or
+    /// [`PluginError::NativeRuntimeRequiresTrustedHost`] if the manifest declares native
+    /// code that cannot be trusted through manifest registration.
     pub fn install(&mut self, manifest: PluginManifest) -> Result<(), PluginError> {
         manifest.validate()?;
         if self.plugins.contains_key(&manifest.id) {
             return Err(PluginError::AlreadyInstalled(manifest.id));
+        }
+        if manifest.runtime == Runtime::Native {
+            return Err(PluginError::NativeRuntimeRequiresTrustedHost(manifest.id));
         }
         if !manifest.scires.matches(&self.host_version) {
             return Err(PluginError::IncompatibleHost {
@@ -131,10 +136,8 @@ impl PluginRegistry {
             .dependencies
             .clone();
         for (dep, req) in deps {
-            let ok = self
-                .manifest(&dep)
-                .is_some_and(|m| req.matches(&m.version))
-                && self.is_on(&dep);
+            let ok =
+                self.manifest(&dep).is_some_and(|m| req.matches(&m.version)) && self.is_on(&dep);
             if !ok {
                 return Err(PluginError::MissingDependency {
                     id: id.to_owned(),
@@ -158,7 +161,11 @@ impl PluginRegistry {
     }
 
     /// Record activation result (called by the plugin host).
-    pub fn mark_activated(&mut self, id: &str, result: Result<(), String>) -> Result<(), PluginError> {
+    pub fn mark_activated(
+        &mut self,
+        id: &str,
+        result: Result<(), String>,
+    ) -> Result<(), PluginError> {
         let e = self.entry_mut(id)?;
         if e.state != PluginState::Enabled {
             return Ok(());
@@ -225,7 +232,7 @@ mod tests {
             .collect::<Vec<_>>()
             .join("\n");
         PluginManifest::from_toml(&format!(
-            "id = \"{id}\"\nname = \"{id}\"\nversion = \"0.1.0\"\nscires = \"^0.1\"\n[dependencies]\n{deps}"
+            "id = \"{id}\"\nname = \"{id}\"\nversion = \"0.1.0\"\nscires = \"^0.1\"\nruntime = \"declarative\"\n[dependencies]\n{deps}"
         ))
         .unwrap()
     }
@@ -240,6 +247,17 @@ mod tests {
         assert!(matches!(
             r.install(manifest("a", &[])),
             Err(PluginError::IncompatibleHost { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_native_plugins_installed_from_manifests() {
+        let mut r = reg();
+        let mut native = manifest("native", &[]);
+        native.runtime = Runtime::Native;
+        assert!(matches!(
+            r.install(native),
+            Err(PluginError::NativeRuntimeRequiresTrustedHost(_))
         ));
     }
 

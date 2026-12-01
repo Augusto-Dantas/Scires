@@ -26,8 +26,9 @@ promised. A WIT interface (`scires-plugin.wit`) becomes a versioned public API.
 claim that the runtime policy is enforced today. The repository currently parses and
 validates manifests and resolves registry entries; it has no plugin loader, `.srp`
 installer, WASM host, process supervisor, permission enforcement or trust UI. The
-manifest's current runtime default is `native`, so third-party installation must not rely
-on that default: the future host must require an explicit safe runtime or an explicit
-trust decision. Kernel processes and `process` plugins are distinct boundaries. A
-separate process limits crash impact but still has its operating-system user's access;
-it is not a sandbox.
+manifest requires an explicit runtime, and native code is reserved for trusted first-party
+components; the manifest-based registry rejects native plugins because it cannot
+establish that provenance. Third-party executable plugins remain unsupported until the
+host enforces a trust and permission policy. Kernel processes and `process` plugins are
+distinct boundaries. A separate process limits crash impact but still has its
+operating-system user's access; it is not a sandbox.

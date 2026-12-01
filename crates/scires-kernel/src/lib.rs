@@ -1,8 +1,9 @@
 //! Kernel abstraction (port) and kernel manager.
 //!
-//! Concrete kernels (Jupyter/ZeroMQ adapters for Julia, Python, R, C/C++) live in
-//! plugins and implement [`Kernel`] + [`KernelFactory`]. [`KernelManager`] owns
-//! registered factories and lazily starts kernels on first use.
+//! The first-party Julia runtime implements [`Kernel`] + [`KernelFactory`] through a
+//! supervised process adapter. Python, R and C/C++ integrations are task-oriented
+//! workers, not interactive kernels. [`KernelManager`] owns registered kernel factories
+//! and lazily starts kernels on first use.
 //!
 //! # Examples
 //!
@@ -48,6 +49,9 @@ pub enum KernelError {
         /// Error message.
         evalue: String,
     },
+    /// Execution was interrupted.
+    #[error("execution interrupted")]
+    Interrupted,
 }
 
 /// Lifecycle status (mirrors Jupyter `status` messages).
@@ -93,6 +97,15 @@ impl ExecuteRequest {
     }
 }
 
+/// Payload for a MIME display output.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DisplayData {
+    /// UTF-8 text or JSON text.
+    Text(String),
+    /// Raw binary bytes, such as a PNG image.
+    Binary(Vec<u8>),
+}
+
 /// Rich output produced by execution (MIME bundle, as in Jupyter).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Output {
@@ -104,8 +117,8 @@ pub enum Output {
     Display {
         /// MIME type.
         mime: String,
-        /// Payload (base64 for binary).
-        data: String,
+        /// Text or raw binary payload.
+        data: DisplayData,
     },
 }
 
@@ -118,7 +131,20 @@ pub struct ExecuteResult {
     pub outputs: Vec<Output>,
 }
 
-/// Port implemented by every language kernel.
+/// Out-of-band control handle for interrupting a kernel execution.
+///
+/// The handle is independent of the mutable kernel borrow used by `execute`, so a UI
+/// control thread can interrupt an execution running on a worker thread.
+pub trait KernelInterrupt: Send + Sync {
+    /// Request interruption of the currently running execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the runtime cannot be interrupted.
+    fn interrupt(&self) -> Result<(), KernelError>;
+}
+
+/// Port implemented by an interactive language kernel.
 pub trait Kernel: Send {
     /// Static information.
     fn info(&self) -> KernelInfo;
@@ -126,17 +152,17 @@ pub trait Kernel: Send {
     fn status(&self) -> KernelStatus;
     /// Start the kernel (spawn process, connect sockets).
     fn start(&mut self) -> Result<(), KernelError>;
+    /// Obtain a handle that can interrupt execution from another thread.
+    fn interrupt_handle(&self) -> std::sync::Arc<dyn KernelInterrupt>;
     /// Execute code.
     fn execute(&mut self, req: &ExecuteRequest) -> Result<ExecuteResult, KernelError>;
-    /// Interrupt running code.
-    fn interrupt(&mut self) -> Result<(), KernelError>;
     /// Snapshot of the kernel's global variables for the variable explorer.
     fn variables(&mut self) -> Result<Vec<Variable>, KernelError>;
     /// Shut the kernel down.
     fn shutdown(&mut self) -> Result<(), KernelError>;
 }
 
-/// Creates kernels of one language; registered by plugins.
+/// Creates kernels for one interactive language runtime.
 pub trait KernelFactory: Send + Sync {
     /// Language produced.
     fn language(&self) -> Language;
