@@ -5,15 +5,11 @@
 1. **Hexagonal / clean architecture** — domain crates have no knowledge of UI, IPC or
    language runtimes. Adapters implement traits defined in the domain.
 2. **Rust-native IDE and orchestration** — the IDE shell and application orchestration
-   are Rust. **egui** is confirmed via `crates/scires-egui-spike` (ADR-0007), which now
-   provides an initial non-blocking workbench (`AppWorker`, `--julia`/`--project` mode,
-   project browser, `Variables`, `PLOT_MIME` routing, and `Send to...` transfers), while
-   `scires-ui` remains pure/toolkit-agnostic and the decoupled production Julia editor,
-   concrete DAP integration, and plugin views remain unimplemented.
+   are Rust. The native UI toolkit is not yet selected.
 3. **Process isolation for language runtimes** — the target architecture runs Julia,
    Python and R kernels, and compiled C/C++ tasks, in separate worker processes. This is
-   a crash boundary, not by itself a security sandbox; only the bounded Julia reference
-   supervisor exists.
+   a crash boundary, not by itself a security sandbox; concrete supervisors are not yet
+   implemented.
 4. **Versioned kernel boundary** — a versioned SciRes kernel API defines host/kernel
    capabilities. Jupyter-compatible messaging is used where it fits; small control
    messages use JSON or Protobuf.
@@ -28,7 +24,7 @@
 
 ```mermaid
 flowchart TD
-    UI["Rust-native UI (egui confirmed; bounded spike in scires-egui-spike)"] --> APP["scires-app (Rust orchestration)"]
+    UI["Rust-native UI (toolkit TBD)"] --> APP["scires-app (Rust orchestration)"]
     APP --> CORE["scires-core (workspace, values, events)"]
     APP --> KER["scires-kernel (Kernel trait, manager)"]
     APP --> DBG["scires-debug (sessions, breakpoints)"]
@@ -53,15 +49,13 @@ flowchart TD
 |---------|-------|--------------|
 | Workspace | `scires-core` | `Workspace`, `Variable`, `Value`, `Language` |
 | Execution | `scires-kernel` | `Kernel`, `KernelFactory`, `KernelManager`, `ExecuteRequest` |
-| Julia adapter | `scires-julia-kernel` | Direct Rust Jupyter/ZeroMQ supervisor for the reference kernel |
-| Interchange | `scires-interchange` | Versioned Arrow IPC scalar, table, tensor and CSC profile |
+| Transfer | Planned boundary | Versioned typed values; Arrow IPC is the preferred initial representation |
 | Debugging | `scires-debug` | `DebugSession`, `DebugState`, `Breakpoint`, `DebugAdapter` |
 | Extensibility | `scires-plugin` | `PluginManifest`, `Contributions`, `PluginRegistry` |
 | Visualization | `scires-viz` | `PlotSpec`, `Layer`, `Mark`, `Renderer` |
 
-`scires-interchange` is a boundary codec, not a domain model. It owns Arrow IPC encoding
-and validation so Arrow implementation types do not leak into `scires-core::Value`,
-which remains a lightweight language-neutral summary.
+The transfer codec is not yet implemented. Format-specific types should remain outside
+`scires-core::Value`, which is a lightweight language-neutral summary.
 
 ## 4. Polyglot model
 
@@ -88,25 +82,15 @@ copy-based transport. The initial transferable set is:
 - UTF-8 strings and rectangular tables whose columns use supported Arrow primitive types.
   Complex values are represented as a real/imaginary pair.
 - Sparse matrices in compressed sparse column (CSC) form with Int64 offsets and indices,
-  numeric values, shape metadata and zero-based wire indices. Arrow uses LargeList columns
-  to preserve 64-bit list offsets. Do not silently densify sparse data. Language adapters
-  convert between zero-based wire indices and each runtime's native index convention.
+  numeric values, shape metadata and zero-based wire indices. Do not silently densify
+  sparse data. Language adapters convert between zero-based wire indices and each
+  runtime's native index convention.
 
-The implemented v1 profile is in `crates/scires-interchange`. It supports Arrow null,
-Boolean, fixed-width integer, Float32/64, UTF-8 and component-pair complex scalar values;
-Arrow tables with standard primitive, binary, temporal, decimal, list and struct types;
-dense tensors with Boolean, signed/unsigned 8/16/32/64-bit, Float32/64 and Complex64/128
-element types; and
-numeric CSC sparse matrices. Complex scalar and tensor values use an Arrow struct with
-`real` and `imaginary` components. Tensor payloads are contiguous, flattened with the first
-axis varying fastest, and retain shape, dtype, optional axis names and units in the versioned
-envelope. CSC columns use Int64 offsets and indices with zero-based wire indices.
-
-Arrow validity represents missing table/scalar values; a valid NaN remains NaN. Dense
-tensors reject null elements. The codec performs no dtype coercion, so unsupported and
-lossy conversions fail rather than silently changing values. Dictionary, map, union and
-extension table fields are not supported in v1. Runtime objects, functions, pointers,
-and device-memory values are not part of the transfer model.
+The proposed profile should preserve type and shape metadata, represent complex values as
+real/imaginary pairs, and use zero-based Int64 indices for CSC sparse matrices. Its
+supported value matrix, metadata envelope and wire encoding remain to be implemented and
+validated. Runtime objects, functions, pointers, and device-memory values are not part of
+the transfer model.
 
 Custom/object values, ragged arrays, runtime objects and values without a defined mapping
 remain kernel-local. They may be transferred only after an explicit user conversion;
@@ -117,18 +101,8 @@ lossy conversion must be explicit.
 
 Shared-memory Arrow buffers are deferred: any later adoption must follow benchmarks and
 define buffer ownership, lifetime, cross-process cleanup and failure recovery first.
-`tests/arrow_profile_interop.py` verifies offline Arrow IPC exchange between the Rust
-profile and PyArrow, and `tests/julia_arrow_interop.py` verifies offline file-based
-Rust↔Julia Arrow IPC fixtures. Independently of those file-based fixtures,
-`crates/scires-julia-kernel` implements live-kernel loopback Arrow IPC data-plane
-exchange (`scires.value` v1), verified live against Julia 1.12.5 + IJulia 1.34.4 + Arrow
-2.8.1 across scalars (including null, NaN, UTF-8, and Complex128), tables (preserving NaN
-vs. `missing`), column-major Int32 and Complex128 tensors, Float64 CSC sparse matrices
-(zero-based wire indices ↔ Julia one-based `SparseMatrixCSC` via `LargeList`), explicit
-rejection of unsupported values, and `restart` re-initialization.
-`tests/julia_kernel_lifecycle.py` remains an external IJulia conformance fixture only.
-The separate Python-only comparison in `tests/bench_data_exchange.py` remains exploratory
-performance evidence, not proof of kernel performance.
+No Arrow codec, interoperability fixture or benchmark is included in this architecture
+phase; format and runtime interoperability remain unvalidated.
 
 The versioned SciRes kernel API (ADR-0002, refined in ADR-0008) is the compatibility boundary.
 Jupyter-compatible messaging is used where it fits, with small JSON or Protobuf control
@@ -136,29 +110,15 @@ messages. Arrow IPC is the initial typed data representation rather than an impl
 shared namespace. Compiled C/C++ tasks run in isolated workers; the IDE must not load
 arbitrary native libraries into its process.
 
-The interchange profile serializes and decodes Arrow IPC streams in memory; live-kernel
-loopback Arrow transport is implemented for Julia (`crates/scires-julia-kernel`) and
-wired in `scires-app` (`Command::TransferValue`), while Python, R, and C/C++ kernel
-adapters remain unimplemented (Phase 5).
+The transfer codec, process transport, kernel lifecycle and language-specific adapters
+remain unimplemented.
 
-**Julia reference kernel (control plane and live Arrow data plane implemented):** ADR-0009
-defines Jupyter messaging for Julia behind SciRes Kernel API v1, with Arrow IPC as a
-separate typed data plane. [ADR-0010](adr/0010-direct-rust-julia-transport.md)
-(**Accepted, implemented**) replaced the earlier Python `jupyter_client`/`pyzmq` bridge
-(`julia_bridge.py` removed) with direct Rust Jupyter/ZeroMQ transport over pure-Rust
-`zeromq` and `tokio` plus an authenticated loopback TCP binary Arrow IPC data plane
-(`Main.__SciResDataPlane`, ephemeral `127.0.0.1` port + per-session random token) inside
-`crates/scires-julia-kernel`, keeping `scires-kernel` pure and transport-agnostic and
-retaining `tests/julia_kernel_lifecycle.py` only as an external IJulia conformance
-fixture. `crates/scires-julia-kernel` launches IJulia directly with an ephemeral
-connection file, performs `kernel_info` handshake, correlates `RequestId` execution and
-MIME outputs, advertises `interrupt: true` via `KernelControl` and `scires.value` v1
-when the data plane is verified, provides lightweight stdlib-only `JuliaKernel::variables()`
-snapshots of Julia `Main` without copying full array buffers, supports
-`Command::TransferValue` through `scires-app`, restarts cleanly, and shuts down.
-Concrete DAP debugger integration, the decoupled production Julia code editor (syntax
-highlighting/LSP/large files), plugin loading/sandboxing, and all Python/R/C++ kernel
-adapters (Phase 5) remain unimplemented.
+**Julia reference kernel (proposed):** ADR-0009 proposes a Rust-managed Julia process,
+capability negotiation behind the versioned SciRes API, Jupyter-compatible execution
+semantics where supported, and Arrow IPC as a separate typed data plane. It also defines
+the proposed boundary for converting zero-based CSC wire indices to Julia indexing.
+This is a planning proposal only: IJulia/Jupyter and Julia Arrow interoperability have
+not been verified, and no Julia kernel adapter exists yet.
 
 **Generalizable kernel contract:** Julia is the first adapter candidate, not a special
 shared runtime. A future adapter should negotiate the SciRes API and supported
@@ -166,7 +126,7 @@ shared runtime. A future adapter should negotiate the SciRes API and supported
 requests and outputs, and map execution, interruption, errors and shutdown into the host
 contract. Each runtime may use a different underlying protocol; Jupyter compatibility
 is an adapter choice, not a requirement imposed on every language. No Python, R or C/C++
-adapter is implemented or validated by the Arrow profile.
+language-specific runtime adapter is implemented.
 
 **Project environments (proposed):** Resolve the Julia executable and project environment
 explicitly and show the selected runtime/environment before starting a kernel. Prefer a
@@ -229,19 +189,8 @@ policy, not currently enforced by the manifest parser or a runtime. See
 `scires-ui` is a pure, toolkit-agnostic model of the shell: a dock `Layout`
 (`left | center | right | bottom`) of `Panel`s and `Theme` design tokens. The default
 `Layout::scientific()` mirrors Spyder/RStudio: Files · Editor · Variables/Plots ·
-Console/Debugger. The UI is Rust-native: **egui** (`eframe` + `egui_dock` + `egui_plot`)
-is confirmed by `crates/scires-egui-spike` ([ADR-0007](adr/0007-ui-shell.md)), which now
-provides a non-blocking background-worker workbench (`AppWorker` + out-of-band
-`KernelControl` interrupt), read-only project/file browser with `.jl` open/save,
-`--julia` / `--project` live Julia mode (defaulting to `EchoKernel`), language-grouped
-auto-refreshing `Variables`, `application/vnd.scires.plot+json` MIME → `PlotSpec`
-routing (`Line`/`Scatter`/`Bar` with textual accessibility summaries), explicit
-`Send to...` transfer UI gated by `scires.value` v1, debugger restart recovery notices,
-and headless `AccessKit` updates. A decoupled production Julia code editor (syntax
-highlighting, LSP, multi-cursor, large-file scalability), concrete DAP debugger
-integration, bidirectional dock sync/persistence, `Heatmap` via `PlotImage`, virtualized
-`TableBuilder` variable tables, live screen-reader testing, and the native plugin-view
-contract remain unimplemented. The design specification is in [UI_UX.md](UI_UX.md).
+Console/Debugger. The UI must be Rust-native; the specific native toolkit remains open
+(ADR-0007). The design proposal is in [UI_UX.md](UI_UX.md); it does not select a toolkit.
 The existing UI/UX prototype lives in Figma:
 <https://www.figma.com/design/mX6AQKKVN9mkPeRU6v44k1> (Main Window, Plugin Manager),
 with colour variables matching `Theme::dark()`.
@@ -271,14 +220,15 @@ stateDiagram-v2
 
 | Work | Depends on / exit gate | Status |
 |------|------------------------|--------|
-| Core ports/mocks, plugin manifest/registry, plot model and Arrow v1 profile | Unit/schema tests and Arrow format fixture | Implemented; no concrete runtime adapter |
-| Specify the versioned kernel API: handshake, capabilities, request correlation, lifecycle, errors and output events | Keep process transport and language-specific details behind adapters | API v1 contract (`RequestId`, `KernelControl`, lifecycle states, handshake validation, opaque Arrow transfer port, `Command::TransferValue`) implemented in `scires-kernel` and `scires-app` |
-| Validate the Julia reference boundary and environment policy (ADR-0009) | Demonstrate a supported Julia/Jupyter path and real Julia Arrow/CSC conversions | Direct Rust ZeroMQ control plane and live loopback Arrow IPC data plane (`scires.value` v1) verified on Julia 1.12.5 + IJulia 1.34.4 + Arrow 2.8.1; product-level environment precedence policy remains open |
-| Implement the Julia process supervisor and adapter (ADR-0010) | API contract and feasibility gate above; direct Rust ZeroMQ transport, live Arrow data plane, variable snapshots, interrupt, restart and diagnostics | ADR-0010 implemented (pure-Rust `zeromq` + `tokio`, concurrent `KernelControl::interrupt`, live loopback Arrow IPC data plane, `Command::TransferValue`, lightweight stdlib-only `JuliaKernel::variables()` snapshots, restart, shutdown; `julia_bridge.py` removed); product-level environment policy and diagnostics polish remain pending |
-| Build the Rust-native workbench from the UI/UX spec (Phase 3 / Phase 4) | `scires-app` commands/events and stable kernel/output/transfer states | Non-blocking egui workbench (`crates/scires-egui-spike`: `AppWorker` + out-of-band `KernelControl` interrupt, read-only project browser + `.jl` open/save, `--julia`/`--project` live mode, `Send to...` transfers, headless AccessKit) implemented while keeping `scires-ui` pure; decoupled production Julia editor (syntax highlighting/LSP/large files), bidirectional dock sync, `Heatmap` `PlotImage`, virtualized `TableBuilder`, and live screen-reader testing remain pending |
-| Connect variable, plot and debug panels | Kernel summaries and MIME events; Renderer contract; DAP capability/lifecycle alignment | Language-grouped auto-refreshing `Variables`, `application/vnd.scires.plot+json` → `PlotSpec` routing, and debugger restart recovery notices implemented in `scires-egui-spike`; concrete DAP debugger integration remains unimplemented |
-| Define plugin trust, runtime permissions, package/install and environment policy | Threat model, archive/signature policy and explicit process/WASM enforcement | Manifest/registry only; plugin loading, distribution and sandboxing unimplemented |
-| Add Python and R adapters; define the C/C++ task-worker subset (Phase 5) | Shared API conformance suite plus Julia reference implementation | Unimplemented; no interoperability claims |
+| Core ports/mocks, plugin manifest/registry and plot model | Unit tests | Implemented; no concrete runtime adapter |
+| Define a versioned typed transfer profile | Specify value coverage, metadata, errors and conformance fixtures | Proposed; codec and fixtures not present |
+| Specify the versioned kernel API: handshake, capabilities, request correlation, lifecycle, errors and output events | Keep process transport and language-specific details behind adapters | Planning; current `Kernel` trait is smaller than the proposed contract |
+| Validate the Julia reference boundary and environment policy (ADR-0009) | Demonstrate a supported Julia/Jupyter path and real Julia Arrow/CSC conversions before choosing its control transport | Proposed; interoperability unverified |
+| Implement the Julia process supervisor and adapter | API contract and feasibility gate above; environment discovery, cancellation, interrupt, restart and diagnostics | Not implemented |
+| Build the Rust-native workbench from the UI/UX spec | `scires-app` commands/events and stable kernel/output/transfer states; toolkit remains open | UI model only; no shell |
+| Connect variable, plot and debug panels | Kernel summaries and MIME events; Renderer contract; DAP capability/lifecycle alignment | Domain models/ports exist; integrations unimplemented |
+| Define plugin trust, runtime permissions, package/install and environment policy | Threat model, archive/signature policy and explicit process/WASM enforcement | Manifest/registry only; distribution and sandboxing unimplemented |
+| Add Python and R adapters; define the C/C++ task-worker subset | Shared API conformance suite plus Julia reference implementation | Later; no interoperability claims |
 
 UI/UX design can proceed in parallel with kernel API and Julia feasibility work; the live
 shell should not assume transport-specific behavior. Third-party plugin distribution

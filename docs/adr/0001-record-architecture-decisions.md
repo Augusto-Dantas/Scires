@@ -30,16 +30,16 @@ cross-kernel transfers. Begin with copy-based transport; defer shared-memory buf
 until benchmarks justify them and ownership/lifetime rules are defined. Dense
 N-dimensional fixed-width numeric and Boolean arrays preserve shape and type metadata;
 tables use supported Arrow primitive columns; complex values use real/imaginary pairs.
-The implemented v1 profile uses CSC sparse matrices with Int64 offsets and indices,
+The proposed profile uses CSC sparse matrices with Int64 offsets and indices,
 zero-based on the wire, and explicit runtime-boundary conversion; do not silently densify.
 Values without a defined mapping remain kernel-local unless explicitly converted;
 otherwise return an unsupported-value error. The workspace stores `Value` summaries
 for the variable explorer, not the transferred payload.
 
-The Rust codec and exact v1 profile are documented in ADR-0008. Julia/R/C++ runtime
-adapters, process transport and conversion UX remain open. The Python-only comparison in
-`tests/bench_data_exchange.py` is exploratory and does not establish SciRes or Julia
-interoperability. See ADR-0008 and proposed ADR-0009.
+The proposed transfer profile is documented in ADR-0008. Julia/R/C++ runtime adapters,
+process transport and conversion UX remain open. A previous Python-only format comparison
+was exploratory and did not establish SciRes or Julia interoperability. See ADR-0008 and
+proposed ADR-0009.
 
 # ADR-0004: Debug Adapter Protocol
 
