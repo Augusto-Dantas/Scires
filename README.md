@@ -6,10 +6,9 @@ centred on the **Julia** language, with a Rust-native IDE and Rust orchestration
 ## Goals
 
 - 🧮 **Julia-first** interactive environment (REPL, editor, workspace/variable explorer).
-- 🌐 **Polyglot kernels**: separate Julia, R, Python, and C/C++ worker processes for
-  scripting, specialized tasks, performance-critical code, and legacy algorithms. They
-  participate in one project workspace through explicit typed data transfers, not a
-  shared variable namespace.
+- 🌐 **Algorithm workers**: Python, R, and C/C++ processes can run explicit specialized,
+  performance-critical, or legacy tasks. They exchange typed data with the Julia
+  environment; they are not parallel interactive consoles or a shared variable namespace.
 - 📊 **Easy data visualization** through a declarative, backend-agnostic plot model.
 - 🐞 **debugger**: breakpoints, stepping, call stack, variable inspection
   (built on the Debug Adapter Protocol).
@@ -55,4 +54,5 @@ Architecture, UI/UX, style conventions, and decision records live in
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/UI_UX.md`](docs/UI_UX.md),
 [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md), and [`docs/adr`](docs/adr).
 The initial product requirements are listed in
-[`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md).
+[`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md), with the delivery sequence in
+[`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).

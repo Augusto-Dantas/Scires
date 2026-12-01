@@ -24,8 +24,10 @@
 
 use scires_core::{EventBus, InMemoryEventBus, Language, Workspace};
 use scires_debug::BreakpointStore;
-use scires_kernel::{ExecuteRequest, ExecuteResult, KernelError, KernelFactory, KernelManager};
-use scires_plugin::{ActivationEvent, PluginError, PluginManifest, PluginRegistry};
+use scires_kernel::{
+    ExecuteRequest, ExecuteResult, KernelError, KernelFactory, KernelInterrupt, KernelManager,
+};
+use scires_plugin::{PluginError, PluginManifest, PluginRegistry};
 use std::path::PathBuf;
 use std::sync::Arc;
 use thiserror::Error;
@@ -48,6 +50,9 @@ pub enum AppError {
     /// Workspace error.
     #[error(transparent)]
     Workspace(#[from] scires_core::WorkspaceError),
+    /// File extension does not identify a supported language.
+    #[error("no supported language for file extension `{0}`")]
+    UnsupportedFileExtension(String),
 }
 
 /// User intents.
@@ -60,7 +65,7 @@ pub enum Command {
         /// Source code.
         code: String,
     },
-    /// Run a file; language detected from its extension.
+    /// Run a file; language must be detected from a supported extension.
     RunFile(PathBuf, String),
     /// Toggle a breakpoint.
     ToggleBreakpoint(PathBuf, u32),
@@ -132,22 +137,22 @@ impl App {
         self.kernels.register(factory);
     }
 
-    /// Mark enabled plugins interested in `event` as activated, in dependency order.
-    fn fire(&mut self, event: &ActivationEvent) -> Result<(), AppError> {
-        for id in self.plugins.activation_order()? {
-            if self
-                .plugins
-                .manifest(&id)
-                .is_some_and(|m| m.activates_on(event))
-            {
-                self.plugins.mark_activated(&id, Ok(()))?;
-            }
-        }
+    /// Start a kernel so its interrupt handle can be acquired before execution begins.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no kernel is registered or startup fails.
+    pub fn start_kernel(&mut self, language: &Language) -> Result<(), AppError> {
+        self.kernels.start(language)?;
         Ok(())
     }
 
+    /// Get a thread-safe interrupt handle for an already-started kernel.
+    pub fn kernel_interrupt_handle(&self, language: &Language) -> Option<Arc<dyn KernelInterrupt>> {
+        self.kernels.interrupt_handle(language)
+    }
+
     fn execute(&mut self, language: Language, code: String) -> Result<Reply, AppError> {
-        self.fire(&ActivationEvent::OnLanguage(language.clone()))?;
         let res = self
             .kernels
             .execute(&language, &ExecuteRequest::new(code))?;
@@ -157,7 +162,11 @@ impl App {
         Ok(Reply::Executed(res))
     }
 
-    /// Dispatch a command.
+    /// Dispatch a command synchronously.
+    ///
+    /// Call blocking execution commands from a background thread in UI applications.
+    /// Acquire a kernel's interrupt handle before dispatching execution and retain it on
+    /// the UI/control thread.
     ///
     /// # Errors
     ///
@@ -167,8 +176,15 @@ impl App {
         match cmd {
             Command::Execute { language, code } => self.execute(language, code),
             Command::RunFile(path, code) => {
-                let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-                let lang = Language::from_extension(ext).unwrap_or(Language::Julia);
+                let extension = path
+                    .extension()
+                    .map(|ext| format!(".{}", ext.to_string_lossy()))
+                    .unwrap_or_else(|| "<none>".into());
+                let lang = path
+                    .extension()
+                    .and_then(|ext| ext.to_str())
+                    .and_then(Language::from_extension)
+                    .ok_or(AppError::UnsupportedFileExtension(extension))?;
                 self.execute(lang, code)
             }
             Command::ToggleBreakpoint(p, l) => {
@@ -207,39 +223,29 @@ mod tests {
     use scires_plugin::PluginState;
 
     #[test]
-    fn polyglot_execution_updates_workspace() {
+    fn julia_execution_updates_workspace() {
         let mut app = App::default();
         app.register_kernel(Arc::new(EchoKernelFactory::new(Language::Julia)));
-        app.register_kernel(Arc::new(EchoKernelFactory::new(Language::Python)));
 
-        app.dispatch(Command::Execute {
-            language: Language::Julia,
-            code: "x = 1".into(),
-        })
-        .unwrap();
-        app.dispatch(Command::RunFile("train.py".into(), "y = 2".into()))
+        app.dispatch(Command::RunFile("analysis.jl".into(), "x = 1".into()))
             .unwrap();
 
         assert_eq!(
             app.workspace().get(&Language::Julia, "x"),
             Some(&Value::Int(1))
         );
-        assert_eq!(
-            app.workspace().get(&Language::Python, "y"),
-            Some(&Value::Int(2))
-        );
 
-        app.dispatch(Command::RestartKernel(Language::Python))
+        app.dispatch(Command::RestartKernel(Language::Julia))
             .unwrap();
-        assert_eq!(app.workspace().len(), 1);
+        assert_eq!(app.workspace().len(), 0);
     }
 
     #[test]
-    fn plugin_activates_lazily_on_language() {
+    fn plugin_stays_enabled_until_an_activation_host_exists() {
         let mut app = App::default();
         app.register_kernel(Arc::new(EchoKernelFactory::new(Language::R)));
         let manifest = format!(
-            "id = \"scires.r\"\nname = \"R\"\nversion = \"0.1.0\"\nscires = \"^{VERSION}\"\nactivation = [\"onLanguage:r\"]"
+            "id = \"scires.r\"\nname = \"R\"\nversion = \"0.1.0\"\nscires = \"^{VERSION}\"\nruntime = \"declarative\"\nactivation = [\"onLanguage:r\"]"
         );
         app.dispatch(Command::InstallPlugin(manifest)).unwrap();
         assert_eq!(app.plugins().state("scires.r"), Some(&PluginState::Enabled));
@@ -248,6 +254,19 @@ mod tests {
             code: "1".into(),
         })
         .unwrap();
-        assert_eq!(app.plugins().state("scires.r"), Some(&PluginState::Active));
+        assert_eq!(app.plugins().state("scires.r"), Some(&PluginState::Enabled));
+    }
+
+    #[test]
+    fn run_file_rejects_unknown_or_missing_extensions() {
+        let mut app = App::default();
+        app.register_kernel(Arc::new(EchoKernelFactory::new(Language::Julia)));
+
+        for (path, extension) in [("notes.txt", ".txt"), ("script", "<none>")] {
+            assert!(matches!(
+                app.dispatch(Command::RunFile(path.into(), "x = 1".into())),
+                Err(AppError::UnsupportedFileExtension(found)) if found == extension
+            ));
+        }
     }
 }

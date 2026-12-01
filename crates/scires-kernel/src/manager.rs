@@ -1,4 +1,7 @@
-use crate::{ExecuteRequest, ExecuteResult, Kernel, KernelError, KernelFactory, KernelStatus};
+use crate::{
+    ExecuteRequest, ExecuteResult, Kernel, KernelError, KernelFactory, KernelInterrupt,
+    KernelStatus,
+};
 use scires_core::{DomainEvent, EventBus, Language, Variable};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -47,6 +50,25 @@ impl KernelManager {
             .map_or(KernelStatus::NotStarted, |k| k.status())
     }
 
+    /// Start a kernel if needed, without executing code.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`KernelError::Unsupported`] if no factory is registered, or
+    /// [`KernelError::Startup`] if the kernel fails to start.
+    pub fn start(&mut self, language: &Language) -> Result<(), KernelError> {
+        self.kernel(language).map(|_| ())
+    }
+
+    /// Clone the running kernel's out-of-band interrupt handle.
+    ///
+    /// Callers can retain this handle while execution runs on a separate thread.
+    pub fn interrupt_handle(&self, language: &Language) -> Option<Arc<dyn KernelInterrupt>> {
+        self.running
+            .get(language)
+            .map(|kernel| kernel.interrupt_handle())
+    }
+
     fn kernel(&mut self, language: &Language) -> Result<&mut Box<dyn Kernel>, KernelError> {
         if !self.running.contains_key(language) {
             let factory = self
@@ -89,9 +111,9 @@ impl KernelManager {
     }
 
     /// Interrupt a running kernel (no-op if not started).
-    pub fn interrupt(&mut self, language: &Language) -> Result<(), KernelError> {
-        match self.running.get_mut(language) {
-            Some(k) => k.interrupt(),
+    pub fn interrupt(&self, language: &Language) -> Result<(), KernelError> {
+        match self.interrupt_handle(language) {
+            Some(handle) => handle.interrupt(),
             None => Ok(()),
         }
     }
@@ -126,6 +148,9 @@ mod tests {
     use crate::mock::EchoKernelFactory;
     use crate::Output;
     use scires_core::InMemoryEventBus;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Barrier;
+    use std::thread;
 
     fn manager() -> KernelManager {
         let mut m = KernelManager::new(Arc::new(InMemoryEventBus::new()));
@@ -164,5 +189,95 @@ mod tests {
             .execute(&Language::Julia, &ExecuteRequest::new("b"))
             .unwrap();
         assert_eq!(r.execution_count, 1);
+    }
+
+    struct BlockingKernelFactory {
+        started: Arc<Barrier>,
+        interrupted: Arc<AtomicBool>,
+    }
+
+    impl KernelFactory for BlockingKernelFactory {
+        fn language(&self) -> Language {
+            Language::Julia
+        }
+
+        fn create(&self) -> Result<Box<dyn Kernel>, KernelError> {
+            Ok(Box::new(BlockingKernel {
+                started: self.started.clone(),
+                interrupted: self.interrupted.clone(),
+            }))
+        }
+    }
+
+    struct BlockingKernel {
+        started: Arc<Barrier>,
+        interrupted: Arc<AtomicBool>,
+    }
+
+    struct BlockingKernelInterrupt(Arc<AtomicBool>);
+
+    impl KernelInterrupt for BlockingKernelInterrupt {
+        fn interrupt(&self) -> Result<(), KernelError> {
+            self.0.store(true, Ordering::Release);
+            Ok(())
+        }
+    }
+
+    impl Kernel for BlockingKernel {
+        fn info(&self) -> crate::KernelInfo {
+            crate::KernelInfo {
+                language: Language::Julia,
+                implementation: "blocking-test".into(),
+                language_version: "0".into(),
+            }
+        }
+
+        fn status(&self) -> KernelStatus {
+            KernelStatus::Idle
+        }
+
+        fn start(&mut self) -> Result<(), KernelError> {
+            Ok(())
+        }
+
+        fn interrupt_handle(&self) -> Arc<dyn KernelInterrupt> {
+            Arc::new(BlockingKernelInterrupt(self.interrupted.clone()))
+        }
+
+        fn execute(&mut self, _req: &ExecuteRequest) -> Result<ExecuteResult, KernelError> {
+            self.started.wait();
+            while !self.interrupted.load(Ordering::Acquire) {
+                thread::yield_now();
+            }
+            Err(KernelError::Interrupted)
+        }
+
+        fn variables(&mut self) -> Result<Vec<Variable>, KernelError> {
+            Ok(Vec::new())
+        }
+
+        fn shutdown(&mut self) -> Result<(), KernelError> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn interrupt_handle_can_interrupt_execution_from_another_thread() {
+        let started = Arc::new(Barrier::new(2));
+        let interrupted = Arc::new(AtomicBool::new(false));
+        let mut manager = KernelManager::new(Arc::new(InMemoryEventBus::new()));
+        manager.register(Arc::new(BlockingKernelFactory {
+            started: started.clone(),
+            interrupted,
+        }));
+        manager.start(&Language::Julia).unwrap();
+        let interrupt = manager.interrupt_handle(&Language::Julia).unwrap();
+
+        let execution =
+            thread::spawn(move || manager.execute(&Language::Julia, &ExecuteRequest::new("wait")));
+        started.wait();
+        interrupt.interrupt().unwrap();
+
+        assert_eq!(execution.join().unwrap(), Err(KernelError::Interrupted));
     }
 }

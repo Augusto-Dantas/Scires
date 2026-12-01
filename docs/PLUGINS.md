@@ -18,12 +18,14 @@ entry point is a plugin protocol, not the Jupyter-compatible/SciRes kernel proto
 Neither the plugin entry executable nor plugin runtime kind silently defines the kernel
 executable or its environment.
 
-The manifest parser defaults `runtime` to `native`. This is not a safe third-party
-default. The future installer/host must explicitly enforce a trust policy, such as
-requiring trusted first-party provenance for native code and refusing to assume an
-untrusted executable is sandboxed merely because it runs in a child process. WASM
-capability restrictions, process-plugin approval and resource limits are target
-protections only until an enforcing host exists.
+The manifest must explicitly declare `runtime`; omission is rejected. Native code is
+reserved for first-party trusted components and native manifests are rejected by the
+manifest-based registry. A future host-specific registration path must establish trusted
+provenance. The future installer/host must enforce a trust policy and must not assume an
+untrusted executable is sandboxed merely because it runs in a child process. Until that
+enforcement exists, third-party executable plugins are not supported. WASM capability
+restrictions, process-plugin approval and resource limits are target protections only
+until an enforcing host exists.
 
 ## 1. Anatomy
 

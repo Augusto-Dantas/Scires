@@ -16,6 +16,7 @@
 //!     name = "Python support"
 //!     version = "0.1.0"
 //!     scires = "^0.1"
+//!     runtime = "declarative"
 //! "#)?;
 //!
 //! let mut registry = PluginRegistry::new(Version::new(0, 1, 0));
@@ -48,6 +49,9 @@ pub enum PluginError {
         /// Explanation.
         reason: String,
     },
+    /// Native code can only be registered by a trusted host, not installed from a manifest.
+    #[error("native plugin `{0}` requires trusted host registration")]
+    NativeRuntimeRequiresTrustedHost(String),
     /// Plugin requires a different host version.
     #[error("plugin `{id}` requires SciRes {required}, host is {host}")]
     IncompatibleHost {

@@ -56,13 +56,12 @@ pub struct CommandContribution {
 }
 
 /// How a plugin's code is built and executed (see ADR-0006).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Runtime {
     /// Manifest-only: contributes commands, views, snippets or themes, no code.
     Declarative,
     /// Rust crate compiled into the host (first-party, trusted).
-    #[default]
     Native,
     /// `wasm32-wasip2` component run in a wasmtime sandbox (third-party default).
     Wasm,
@@ -114,8 +113,7 @@ pub struct PluginManifest {
     /// Description.
     #[serde(default)]
     pub description: String,
-    /// How the plugin is built and run. Defaults to [`Runtime::Native`].
-    #[serde(default)]
+    /// Explicitly declared plugin code runtime.
     pub runtime: Runtime,
     /// Entry point relative to the plugin directory (`.wasm` file or executable).
     /// Required for `wasm` and `process`, forbidden for `declarative`.
@@ -231,6 +229,7 @@ mod tests {
         name = "Python support"
         version = "0.1.0"
         scires = "^0.1"
+        runtime = "native"
         activation = ["onLanguage:python"]
 
         [contributes]
@@ -267,11 +266,21 @@ mod tests {
     }
 
     fn with_header(extra: &str) -> String {
-        PY.replacen("activation", &format!("{extra}\n        activation"), 1)
+        PY.replace("        runtime = \"native\"\n", "").replacen(
+            "activation",
+            &format!("{extra}\n        activation"),
+            1,
+        )
     }
 
     #[test]
-    fn runtime_defaults_to_native() {
+    fn runtime_must_be_explicit() {
+        let missing = PY.replace("        runtime = \"native\"\n", "");
+        assert!(matches!(
+            PluginManifest::from_toml(&missing),
+            Err(PluginError::Parse(_))
+        ));
+
         let m = PluginManifest::from_toml(PY).unwrap();
         assert_eq!(m.runtime, Runtime::Native);
     }
@@ -304,7 +313,11 @@ mod tests {
         )
         .replace("[dependencies]\n        \"scires.arrow\" = \"^0.1\"", "");
         assert_eq!(
-            PluginManifest::from_toml(&ok).unwrap().contributes.views.len(),
+            PluginManifest::from_toml(&ok)
+                .unwrap()
+                .contributes
+                .views
+                .len(),
             1
         );
         let bad = ok.replace("\"left\"", "\"top\"");
