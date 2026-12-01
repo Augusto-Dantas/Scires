@@ -6,7 +6,7 @@
    language runtimes. Adapters implement traits defined in the domain.
 2. **Rust-native IDE and orchestration** — the IDE shell and application orchestration
    are Rust. The native UI toolkit is not yet selected.
-3. **Julia-first execution** — Julia is Sigma' only first-party interactive scripting
+3. **Julia-first execution** — Julia is Sigma's only first-party interactive scripting
    runtime. Python, R, and C/C++ are external algorithm workers invoked for explicit
    specialized or legacy tasks, not equivalent scripting kernels.
 4. **Process isolation** — Julia and external algorithm workers run in separate processes.
