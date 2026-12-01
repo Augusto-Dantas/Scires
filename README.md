@@ -18,9 +18,9 @@ centred on the **Julia** language, with a Rust-native IDE and Rust orchestration
 
 ## Status
 
-Phase 1 — **architecture and domain logic**. Concrete language kernels, typed interchange,
-and the workbench UI are not implemented. The proposed workbench experience is documented
-in [`docs/UI_UX.md`](docs/UI_UX.md). See
+Phase 1 — **architecture and domain logic**. Concrete language kernels and typed interchange
+are not implemented; the native workbench UI is still a proposal. A standalone evaluation
+prototype is available in [`design/`](design/README.md). See
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and the [ADRs](docs/adr).
 
 ## Layout
@@ -56,3 +56,8 @@ Architecture, UI/UX, style conventions, and decision records live in
 [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md), and [`docs/adr`](docs/adr).
 The initial product requirements are listed in
 [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md).
+
+## Workbench prototype
+
+Open [`design/index.html`](design/index.html) for the standalone UI prototype. Its kernel,
+project, and data-transfer behavior is illustrative and is not connected to the Rust crates.

@@ -1,0 +1,437 @@
+<!--
+THESIS: A source-first scientific workbench with runtime state visible at the point of action.
+OWN-WORLD: Near-black panel chrome, bright blue selection, quiet green readiness, hairline separators.
+STORY: A researcher edits Julia, runs a kernel, inspects live values, and understands every state.
+FIRST VIEWPORT: A dense desktop shell with project files left, editor center, variables and plots right, and console bottom.
+FORM: A grounded operate surface with visible information hierarchy and standard IDE affordances.
+-->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SciRes Workbench Prototype</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <header class="titlebar">
+      <div class="brand" aria-label="SciRes">
+        <span class="brand-mark">S</span>
+        <span>SciRes</span>
+      </div>
+      <nav class="menubar" aria-label="Application menu">
+        <button type="button" class="menu-trigger" data-app-menu="File" aria-haspopup="menu" aria-expanded="false">File</button>
+        <button type="button" class="menu-trigger" data-app-menu="Edit" aria-haspopup="menu" aria-expanded="false">Edit</button>
+        <button type="button" class="menu-trigger" data-app-menu="View" aria-haspopup="menu" aria-expanded="false">View</button>
+        <button type="button" class="menu-trigger" data-app-menu="Run" aria-haspopup="menu" aria-expanded="false">Run</button>
+        <button type="button" class="menu-trigger" data-app-menu="Kernel" aria-haspopup="menu" aria-expanded="false">Kernel</button>
+        <button type="button" class="menu-trigger" data-app-menu="Environment" aria-haspopup="menu" aria-expanded="false">Environment</button>
+        <button type="button" class="menu-trigger" data-app-menu="Help" aria-haspopup="menu" aria-expanded="false">Help</button>
+      </nav>
+      <nav class="top-actions" aria-label="Application actions">
+        <button class="icon-button compact-menu-button" id="compactMenuButton" title="Application menu" aria-label="Application menu" aria-haspopup="menu" aria-expanded="false">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
+        </button>
+        <button class="icon-button" id="layoutButton" title="Reset layout" aria-label="Reset layout">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14v12H3zM3 8h14M8 4v12"/></svg>
+        </button>
+        <button class="icon-button" id="themeButton" title="Switch to light theme" aria-label="Switch to light theme">
+          <svg id="themeIcon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M15.7 4.3l-1.4 1.4M5.7 14.3l1.4 1.4"/></svg>
+        </button>
+        <button class="icon-button" id="configButton" title="Configuration" aria-label="Open configuration" aria-expanded="false">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 7.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Z"/><path d="M16.7 11.7v-3.4l-2-.5-.7-1.2.9-1.9-2.4-1.4-1.2 1.6h-1.4l-1.2-1.6-2.4 1.4.9 1.9-.7 1.2-2 .5v3.4l2 .5.7 1.2-.9 1.9 2.4 1.4 1.2-1.6h1.4l1.2 1.6 2.4-1.4-.9-1.9.7-1.2 2-.5Z"/></svg>
+        </button>
+      </nav>
+    </header>
+
+    <section class="commandbar" aria-label="Workbench toolbar">
+      <button class="project-picker" id="projectPicker" type="button" aria-haspopup="menu" aria-expanded="false">
+        <span class="folder-icon" aria-hidden="true"></span>
+        <span>aurora-analysis</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+      </button>
+      <button class="environment-picker" id="environmentPicker" type="button" aria-haspopup="menu" aria-expanded="false">
+        <span class="julia-glyph" aria-hidden="true">
+          <i></i><i></i><i></i>
+        </span>
+        <span>Julia 1.10.4</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+      </button>
+      <button class="script-picker" id="scriptPicker" type="button" aria-haspopup="menu" aria-expanded="false">
+        <span class="jl-glyph">JL</span>
+        <span id="activeScript">analysis.jl</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+      </button>
+      <span class="toolbar-divider"></span>
+      <button class="run-button" id="runButton" type="button">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 8 6-8 6Z"/></svg>
+        <span>Run</span>
+        <kbd>Ctrl Enter</kbd>
+      </button>
+      <button class="icon-button toolbar-button" id="interruptButton" type="button" title="Interrupt kernel" aria-label="Interrupt kernel" disabled>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6h8v8H6z"/></svg>
+      </button>
+      <button class="icon-button toolbar-button" id="restartButton" type="button" title="Restart kernel" aria-label="Restart kernel">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 7A6 6 0 1 0 16 13M15.5 3v4h-4"/></svg>
+      </button>
+      <div class="kernel-status ready" id="kernelStatus" role="status">
+        <span class="status-dot"></span>
+        <span id="kernelStatusText">Kernel ready</span>
+      </div>
+    </section>
+
+    <main class="workspace">
+      <aside class="left-panel panel" aria-label="Project files">
+        <div class="panel-heading">
+          <h2>Explorer</h2>
+          <button class="icon-button small context-menu-trigger" aria-label="Explorer menu" aria-haspopup="menu" aria-expanded="false" data-context-menu="explorer">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="10" r="1"/><circle cx="10" cy="10" r="1"/><circle cx="15" cy="10" r="1"/></svg>
+          </button>
+        </div>
+        <div class="project-title">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3-2 2H2v8h12V3z"/></svg>
+          <span>AURORA-ANALYSIS</span>
+        </div>
+        <ul class="file-tree" id="fileTree">
+          <li class="tree-row folder open" data-folder="src" aria-expanded="true"><span class="chevron"></span><span class="folder-glyph"></span><span>src</span></li>
+          <li class="tree-row file level-one selected" data-parent="src" data-file="analysis.jl"><span class="jl-glyph">JL</span><span>analysis.jl</span><span class="modified-dot"></span></li>
+          <li class="tree-row file level-one" data-parent="src" data-file="model.jl"><span class="jl-glyph">JL</span><span>model.jl</span></li>
+          <li class="tree-row file level-one" data-parent="src" data-file="figures.jl"><span class="jl-glyph">JL</span><span>figures.jl</span></li>
+          <li class="tree-row folder" data-folder="data"><span class="chevron"></span><span class="folder-glyph"></span><span>data</span></li>
+          <li class="tree-row file level-one folder-child" data-parent="data" data-file="observations.csv" hidden><span class="md-glyph">CSV</span><span>observations.csv</span></li>
+          <li class="tree-row file" data-file="Project.toml"><span class="toml-glyph">T</span><span>Project.toml</span></li>
+          <li class="tree-row file" data-file="Manifest.toml"><span class="toml-glyph">M</span><span>Manifest.toml</span></li>
+          <li class="tree-row file" data-file="README.md"><span class="md-glyph">MD</span><span>README.md</span></li>
+        </ul>
+        <div class="outline-section">
+          <button class="outline-toggle" type="button" aria-expanded="true">
+            <span class="chevron down"></span>
+            <span>Outline</span>
+          </button>
+          <div class="outline-items">
+            <button type="button" data-line="1"><span class="symbol">ƒ</span><span>load_observations</span></button>
+            <button type="button" data-line="7"><span class="symbol">ƒ</span><span>fit_model</span></button>
+            <button type="button" data-line="15"><span class="symbol">ƒ</span><span>plot_spectrum</span></button>
+          </div>
+        </div>
+      </aside>
+
+      <section class="center-panel">
+        <div class="editor-tabs" role="tablist" aria-label="Open files">
+          <button class="editor-tab active" type="button" role="tab" aria-selected="true" data-tab="analysis.jl">
+            <span class="jl-glyph">JL</span>
+            <span>analysis.jl</span>
+            <span class="tab-close" role="button" aria-label="Close analysis.jl" tabindex="0">×</span>
+          </button>
+          <button class="editor-tab" type="button" role="tab" aria-selected="false" data-tab="model.jl">
+            <span class="jl-glyph">JL</span>
+            <span>model.jl</span>
+            <span class="tab-close" role="button" aria-label="Close model.jl" tabindex="0">×</span>
+          </button>
+        </div>
+        <div class="editor" id="editor" aria-label="Julia source editor">
+          <div class="editor-gutter" id="editorGutter" aria-hidden="true"></div>
+          <pre class="code" id="codeView" contenteditable="true" role="textbox" aria-label="Julia source editor" aria-multiline="true" spellcheck="false"></pre>
+        </div>
+        <div class="editor-statusbar">
+          <span>Julia</span>
+          <span>UTF-8</span>
+          <span>Ln <b id="cursorLine">12</b>, Col 1</span>
+          <span>Spaces: 4</span>
+        </div>
+      </section>
+
+      <aside class="right-panel panel">
+        <section class="variables-section" aria-label="Variables">
+          <div class="right-panel-heading">
+            <h2>Variable Explorer</h2>
+            <span class="variable-count">5</span>
+            <button class="icon-button small context-menu-trigger" aria-label="More variables actions" aria-haspopup="menu" aria-expanded="false" data-context-menu="variables">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="10" r="1"/><circle cx="10" cy="10" r="1"/><circle cx="15" cy="10" r="1"/></svg>
+            </button>
+          </div>
+          <div class="kernel-filter">
+            <span class="status-dot"></span>
+            <span>Julia 1.10.4</span>
+          </div>
+          <label class="variable-search">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+            <input id="variableFilter" type="search" placeholder="Filter variables" aria-label="Filter variables">
+          </label>
+          <div class="variable-table-heading" aria-hidden="true">
+            <span>Name</span><span>Type</span><span>Size</span>
+          </div>
+          <div class="variable-list" id="variableList">
+            <button class="variable-row" type="button" data-variable="observations">
+              <span class="variable-name">observations</span>
+              <span class="variable-type">Matrix{Float64}</span>
+              <span class="variable-size">(240, 4)</span>
+            </button>
+            <button class="variable-row" type="button" data-variable="spectrum">
+              <span class="variable-name">spectrum</span>
+              <span class="variable-type">Vector{Float64}</span>
+              <span class="variable-size">(512)</span>
+            </button>
+            <button class="variable-row selected" type="button" data-variable="fit">
+              <span class="variable-name">fit</span>
+              <span class="variable-type">NamedTuple</span>
+              <span class="variable-size">3 fields</span>
+            </button>
+            <button class="variable-row" type="button" data-variable="confidence">
+              <span class="variable-name">confidence</span>
+              <span class="variable-type">Float64</span>
+              <span class="variable-size">0.983</span>
+            </button>
+            <button class="variable-row" type="button" data-variable="labels">
+              <span class="variable-name">labels</span>
+              <span class="variable-type">Vector{Symbol}</span>
+              <span class="variable-size">(4)</span>
+            </button>
+          </div>
+          <div class="variable-filter-empty" id="variableFilterEmpty" hidden>No matching variables</div>
+          <div class="variable-preview" id="variablePreview">
+            <div class="preview-heading">
+              <span id="variablePreviewTitle">Preview</span>
+              <div class="preview-tools">
+                <label class="color-scheme-control">
+                  <span class="visually-hidden">Numeric preview color scheme</span>
+                  <select id="variableColorScheme" class="color-scheme-select" aria-label="Numeric preview color scheme" title="Numeric preview color scheme">
+                    <option value="viridis">Viridis</option>
+                    <option value="cividis">Cividis</option>
+                    <option value="inferno">Inferno</option>
+                    <option value="grayscale">Grayscale</option>
+                    <option value="none">No colors</option>
+                  </select>
+                </label>
+                <button class="text-button" id="sendButton" type="button">Send to…</button>
+              </div>
+            </div>
+            <pre id="previewContent">fit = (
+  slope = 0.428,
+  intercept = 1.204,
+  r_squared = 0.983
+)</pre>
+            <div class="variable-data-preview" id="variableDataPreview" hidden>
+  <div class="visually-hidden" id="variableDataLabel"></div>
+              <table class="heatmap-table" id="heatmapTable" data-sample="true">
+                <caption class="visually-hidden" id="heatmapCaption"></caption>
+                <tbody></tbody>
+              </table>
+              <div class="heatmap-legend" id="heatmapLegend">
+                <span>Low</span><span class="heatmap-ramp" id="heatmapRamp"></span><span>High</span>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="plots-section" aria-label="Plots">
+          <div class="right-panel-heading">
+            <h2>Plots</h2>
+            <span class="count-badge">2</span>
+            <button class="icon-button small context-menu-trigger" aria-label="More plot actions" aria-haspopup="menu" aria-expanded="false" data-context-menu="plots">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="10" r="1"/><circle cx="10" cy="10" r="1"/><circle cx="15" cy="10" r="1"/></svg>
+            </button>
+          </div>
+          <div class="plot-card">
+            <div class="plot-heading"><span>Frequency spectrum</span><button class="plot-open" aria-label="Open plot">↗</button></div>
+            <svg class="plot" viewBox="0 0 360 170" role="img" aria-label="Line plot of a sample frequency spectrum">
+              <g class="grid">
+                <path d="M35 145H340M35 105H340M35 65H340M35 25H340"/>
+                <path d="M35 25V145M112 25V145M188 25V145M264 25V145M340 25V145"/>
+              </g>
+              <path class="plot-area" d="M35 136 60 128 85 132 110 116 135 120 160 92 185 72 210 82 235 48 260 62 285 38 310 44 340 28V145H35Z"/>
+              <path class="plot-line" d="M35 136 60 128 85 132 110 116 135 120 160 92 185 72 210 82 235 48 260 62 285 38 310 44 340 28"/>
+              <circle cx="185" cy="72" r="4"/>
+            </svg>
+          </div>
+        </section>
+      </aside>
+
+      <section class="bottom-panel panel">
+        <div class="bottom-tabs" role="tablist" aria-label="Bottom panels">
+          <button class="bottom-tab active" type="button" role="tab" aria-selected="true" data-bottom-tab="console">Console</button>
+          <button class="bottom-tab" type="button" role="tab" aria-selected="false" data-bottom-tab="debugger">Debugger</button>
+          <button class="bottom-tab" type="button" role="tab" aria-selected="false" data-bottom-tab="transfers">Transfers <span class="count-badge">1</span></button>
+          <div class="bottom-actions">
+            <button class="icon-button small" id="clearConsole" title="Clear console" aria-label="Clear console">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 3h4l1 3H7zM6 6l1 10h6l1-10"/></svg>
+            </button>
+            <button class="icon-button small" id="collapseConsole" title="Collapse console" aria-label="Collapse console" aria-expanded="true">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 12 5-5 5 5"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="console-content" id="consoleContent">
+          <pre id="consoleOutput"><span class="prompt">julia&gt;</span> using CSV, DataFrames, Statistics
+<span class="prompt">julia&gt;</span> include("src/analysis.jl")
+<span class="success">✓</span> analysis.jl loaded
+<span class="prompt">julia&gt;</span> fit = fit_model(spectrum)
+<span class="output">NamedTuple{(:slope, :intercept, :r_squared), Tuple{Float64, Float64, Float64}}
+</span>
+<span class="prompt">julia&gt;</span> <span class="cursor" aria-label="Console cursor"></span></pre>
+        </div>
+        <div class="console-content hidden" id="debuggerContent">
+          <div class="empty-state"><span class="empty-icon">▣</span><strong>No active debug session</strong><span>Start debugging to inspect frames and breakpoints.</span></div>
+        </div>
+        <div class="console-content hidden" id="transfersContent">
+          <div class="transfer-row"><span class="status-dot"></span><div><strong>observations</strong><span>Julia → Python · sample transfer · 240×4 values</span></div><time>09:42</time></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="command-menu" id="commandMenu" role="menu" aria-label="Application menu"></div>
+
+  <dialog id="newScriptDialog">
+    <form method="dialog" id="newScriptForm">
+      <div class="dialog-heading">
+        <div><span class="dialog-kicker">New file</span><h2>Create a Julia script</h2></div>
+        <button class="icon-button small" value="cancel" aria-label="Close dialog">×</button>
+      </div>
+      <label class="destination-field">Script name
+        <input id="newScriptName" value="untitled.jl" autocomplete="off">
+      </label>
+      <div class="dialog-actions">
+        <button class="secondary-button" value="cancel">Cancel</button>
+        <button class="primary-button" id="createScriptButton" value="default">Create script</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="newFolderDialog">
+    <form method="dialog">
+      <div class="dialog-heading">
+        <div><span class="dialog-kicker">New folder</span><h2>Create a folder</h2></div>
+        <button class="icon-button small" value="cancel" aria-label="Close dialog">×</button>
+      </div>
+      <label class="destination-field">Folder name
+        <input id="newFolderName" value="notebooks" autocomplete="off">
+      </label>
+      <div class="dialog-actions">
+        <button class="secondary-button" value="cancel">Cancel</button>
+        <button class="primary-button" id="createFolderButton" value="default">Create folder</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="shortcutsDialog">
+    <form method="dialog">
+      <div class="dialog-heading">
+        <div><span class="dialog-kicker">Keyboard reference</span><h2>Shortcuts</h2></div>
+        <button class="icon-button small" value="close" aria-label="Close dialog">×</button>
+      </div>
+      <div class="shortcut-list">
+        <div><span>Run current script</span><kbd>Ctrl</kbd><kbd>Enter</kbd></div>
+        <div><span>New script</span><kbd>Ctrl</kbd><kbd>N</kbd></div>
+        <div><span>Open script menu</span><kbd>Ctrl</kbd><kbd>O</kbd></div>
+        <div><span>Save current script</span><kbd>Ctrl</kbd><kbd>S</kbd></div>
+        <div><span>Dismiss menu or dialog</span><kbd>Esc</kbd></div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="aboutDialog">
+    <form method="dialog">
+      <div class="dialog-heading">
+        <div><span class="dialog-kicker">Scientific workbench prototype</span><h2>SciRes</h2></div>
+        <button class="icon-button small" value="close" aria-label="Close dialog">×</button>
+      </div>
+      <p class="about-copy">A Julia-first scientific-computing environment. This interactive prototype demonstrates the workbench UI; kernel execution, project management, and data transfers are illustrative only.</p>
+      <div class="dialog-actions"><button class="primary-button" value="close">Close</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="plotDialog" class="plot-dialog">
+    <form method="dialog">
+      <div class="dialog-heading">
+        <div><span class="dialog-kicker">Plot preview</span><h2>Frequency spectrum</h2></div>
+        <button class="icon-button small" value="close" aria-label="Close plot">×</button>
+      </div>
+      <div class="large-plot">
+        <svg class="plot" viewBox="0 0 720 340" role="img" aria-label="Expanded line plot of a sample frequency spectrum">
+          <g class="grid"><path d="M50 290H690M50 210H690M50 130H690M50 50H690"/><path d="M50 50V290M210 50V290M370 50V290M530 50V290M690 50V290"/></g>
+          <path class="plot-area" d="M50 272 100 256 150 264 200 232 250 240 300 184 350 144 400 164 450 96 500 124 550 76 600 88 690 56V290H50Z"/>
+          <path class="plot-line" d="M50 272 100 256 150 264 200 232 250 240 300 184 350 144 400 164 450 96 500 124 550 76 600 88 690 56"/>
+        </svg>
+      </div>
+      <div class="dialog-actions"><button class="secondary-button" id="exportPlotButton" value="close">Export plot</button><button class="primary-button" value="close">Done</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="transferDialog">
+    <form method="dialog">
+      <div class="dialog-heading">
+        <div>
+          <span class="dialog-kicker">Transfer variable</span>
+          <h2>Send fit to Python</h2>
+        </div>
+        <button class="icon-button small" value="cancel" aria-label="Close transfer dialog">×</button>
+      </div>
+      <div class="transfer-path">
+        <div><span>Source</span><strong>Julia kernel</strong><code id="transferSourceName">fit</code></div>
+        <span class="transfer-arrow">→</span>
+        <div><span>Target</span><strong>Python kernel</strong><code id="destinationName">fit</code></div>
+      </div>
+      <dl class="transfer-details">
+        <div><dt>Type</dt><dd id="transferType">NamedTuple</dd></div>
+        <div><dt>Profile</dt><dd>SciRes 1.0</dd></div>
+        <div><dt>Estimated size</dt><dd id="transferSize">96 bytes</dd></div>
+      </dl>
+      <label class="destination-field">Destination name
+        <input id="destinationInput" value="fit" autocomplete="off">
+      </label>
+      <div class="dialog-actions">
+        <button class="secondary-button" value="cancel">Cancel</button>
+        <button class="primary-button" id="confirmTransfer" value="default">Send variable</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="dropdown-menu script-menu" id="scriptMenu" role="menu" aria-label="Select script">
+    <div class="menu-label">Scripts in src</div>
+    <button type="button" role="menuitem" data-script="analysis.jl">
+      <span class="jl-glyph">JL</span><span><strong>analysis.jl</strong><small>Modified</small></span>
+    </button>
+    <button type="button" role="menuitem" data-script="model.jl">
+      <span class="jl-glyph">JL</span><span><strong>model.jl</strong><small>Model definition</small></span>
+    </button>
+    <button type="button" role="menuitem" data-script="figures.jl">
+      <span class="jl-glyph">JL</span><span><strong>figures.jl</strong><small>Plot definitions</small></span>
+    </button>
+  </div>
+
+  <div class="dropdown-menu config-menu" id="configMenu" role="dialog" aria-label="Configuration">
+    <div class="config-header">
+      <strong>Configuration</strong>
+      <button class="icon-button small" id="closeConfig" aria-label="Close configuration">×</button>
+    </div>
+    <div class="config-section">
+      <span class="config-label">Appearance</span>
+      <div class="theme-options" role="radiogroup" aria-label="Theme">
+        <button type="button" data-theme-option="dark" role="radio" aria-checked="true">
+          <span class="theme-preview dark-preview"><i></i><i></i></span>
+          <span>Dark</span>
+        </button>
+        <button type="button" data-theme-option="light" role="radio" aria-checked="false">
+          <span class="theme-preview light-preview"><i></i><i></i></span>
+          <span>Light</span>
+        </button>
+      </div>
+    </div>
+    <div class="config-section">
+      <span class="config-label">Workbench</span>
+      <label class="config-toggle"><span>Show line numbers</span><input id="lineNumbersToggle" type="checkbox" checked><i></i></label>
+      <label class="config-toggle"><span>Wrap editor lines</span><input id="wrapEditorToggle" type="checkbox"><i></i></label>
+      <label class="config-toggle"><span>Confirm kernel restart</span><input id="restartConfirmToggle" type="checkbox" checked><i></i></label>
+    </div>
+    <div class="config-section">
+      <label class="config-select">Julia executable
+        <select><option>~/.julia/bin/julia</option><option>/usr/bin/julia</option></select>
+      </label>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="script.js"></script>
+</body>
+</html>
