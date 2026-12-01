@@ -18,7 +18,7 @@
 ## Checklist
 
 - [ ] Follows [Conventional Commits](https://www.conventionalcommits.org/) and the [Code Style Guide](docs/STYLE_GUIDE.md)
-- [ ] Domain crates (`scires-core`, `scires-kernel`, `scires-debug`, `scires-plugin`, `scires-viz`) remain free of I/O, UI, and runtime-specific code
+- [ ] Domain crates (`sigma-core`, `sigma-kernel`, `sigma-debug`, `sigma-plugin`, `sigma-viz`) remain free of I/O, UI, and runtime-specific code
 - [ ] Public items are documented with `rustdoc` (intra-doc links, `# Errors`, and `# Examples` where helpful)
 - [ ] Unit tests cover new or changed business rules
 - [ ] Significant design changes include an ADR in `docs/adr/` (if applicable)

@@ -4,14 +4,14 @@
 
 We record significant decisions as ADRs (Michael Nygard format) in `docs/adr/`.
 
-# ADR-0002: Out-of-process kernels behind a versioned SciRes API
+# ADR-0002: Out-of-process kernels behind a versioned Sigma API
 
 **Status:** Accepted
 
 **Context:** We must support Julia, Python, R and C/C++. Embedding interpreters couples
 crash domains and versions. Spyder and JupyterLab use out-of-process kernels.
 
-**Decision:** Kernels run as separate processes behind a versioned SciRes kernel API.
+**Decision:** Kernels run as separate processes behind a versioned Sigma kernel API.
 Jupyter-compatible messaging is used where it fits; small control messages use JSON or
 Protobuf. The domain only sees the `Kernel` trait, so in-process kernels remain possible
 for tests. Compiled C/C++ tasks use isolated worker processes, never arbitrary native
@@ -19,7 +19,7 @@ libraries loaded into the IDE.
 
 **Consequences:** Reuses language kernels where they fit the API and accepts IPC latency
 in exchange for crash isolation. Protocol compatibility and feature negotiation belong
-to the versioned SciRes API, not directly to domain crates. See ADR-0008.
+to the versioned Sigma API, not directly to domain crates. See ADR-0008.
 
 # ADR-0003: Apache Arrow for cross-language data exchange
 
@@ -38,7 +38,7 @@ for the variable explorer, not the transferred payload.
 
 The proposed transfer profile is documented in ADR-0008. Julia/R/C++ runtime adapters,
 process transport and conversion UX remain open. A previous Python-only format comparison
-was exploratory and did not establish SciRes or Julia interoperability. See ADR-0008 and
+was exploratory and did not establish Sigma or Julia interoperability. See ADR-0008 and
 proposed ADR-0009.
 
 # ADR-0004: Debug Adapter Protocol
@@ -55,6 +55,6 @@ adapters and kernel integration are not implemented.
 
 **Status:** Accepted
 
-**Decision:** Plugins declare contributions in `scires-plugin.toml` with semver
+**Decision:** Plugins declare contributions in `sigma-plugin.toml` with semver
 compatibility and dependencies, activated on events (VS Code model). Native plugins
 initially; WASM (wasmtime) sandbox for third-party code later.

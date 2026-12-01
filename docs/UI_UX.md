@@ -1,11 +1,11 @@
-# SciRes UI/UX Design Specification
+# Sigma UI/UX Design Specification
 
 **Status:** Proposed. This is a product and interaction specification, not a UI
 implementation, wireframe, or toolkit decision.
 
 ## 1. Product direction and constraints
 
-SciRes is an open-source, Julia-first scientific-computing environment intended as an
+Sigma is an open-source, Julia-first scientific-computing environment intended as an
 alternative to MATLAB, with a Rust-native IDE. Its UI should make interactive scripting,
 data inspection, visualization, debugging, and explicit use of other language runtimes
 feel like one coherent workbench without implying one shared interpreter.
@@ -21,9 +21,9 @@ feel like one coherent workbench without implying one shared interpreter.
 - Typed transfers are a design goal; the value profile, codec, and runtime integration are
   not implemented. Transfers should be explicit and preserve supported values without
   silently coercing them.
-- `scires-ui` currently models dock areas and theme tokens. The default scientific
+- `sigma-ui` currently models dock areas and theme tokens. The default scientific
   arrangement is Files, Editor, Variables/Plots, and Console/Debugger.
-- `scires-viz` defines a declarative plot model and renderer port. `scires-debug` defines
+- `sigma-viz` defines a declarative plot model and renderer port. `sigma-debug` defines
   DAP-oriented domain state and a port. Neither has a concrete runtime/UI integration.
 
 ### Assumptions to validate
@@ -77,7 +77,7 @@ Use the existing dock model as the initial desktop arrangement, not as a locked 
 A compact top toolbar may expose project selection, Julia environment, kernel status,
 Run, Interrupt, and Restart. A status strip should distinguish the active language and
 kernel state from the selected project environment. Panels should be resizable,
-hideable, and restorable through `scires-ui::Layout`; narrow-window behavior and layout
+hideable, and restorable through `sigma-ui::Layout`; narrow-window behavior and layout
 persistence are open.
 
 The shell must remain Rust-native. Plugin views should use a host-defined native view
@@ -97,7 +97,7 @@ interaction contract.
    The trust policy and whether it gates execution remain open; opening a project should
    not itself run code or silently install packages.
 
-Whether SciRes creates a `Project.toml`/`Manifest.toml`, how it chooses among Julia
+Whether Sigma creates a `Project.toml`/`Manifest.toml`, how it chooses among Julia
 versions, and how Python/R/C++ environments are represented are open product decisions.
 Show runtime environments separately from plugin installation locations.
 
@@ -123,7 +123,7 @@ execution units depend on the Julia adapter and editor decision.
   The explorer displays summaries, not implicit copies of full data.
 - Selecting an array/table may request a bounded preview. Label the source language and
   avoid rendering a stale preview as if it were the live value.
-- Route `application/vnd.scires.plot+json` through a registered `Renderer`; show plot
+- Route `application/vnd.sigma.plot+json` through a registered `Renderer`; show plot
   errors and missing renderer capability explicitly.
 - Keep plot selection independent from kernel execution. The current `PlotSpec` embeds
   Float64 samples; large-data references, downsampling, and renderer resource limits need
@@ -134,7 +134,7 @@ execution units depend on the Julia adapter and editor decision.
 1. Start from a named variable and choose **Send to...**; show its owning kernel and the
    target kernel before any data moves.
 2. Preview the value kind, dtype, shape, missing-value behavior, sparse format, and
-   approximate transfer size when available. Show the negotiated SciRes profile/version
+   approximate transfer size when available. Show the negotiated Sigma profile/version
    and whether the target advertises support.
 3. Require an explicit destination name or a clearly shown default. Do not imply that
    the source and destination become a shared variable.
@@ -222,5 +222,5 @@ exist.
 - [Architecture](ARCHITECTURE.md), [ADR-0007](adr/0007-ui-shell.md),
   [ADR-0008](adr/0008-polyglot-execution-and-data-transfer.md), and
   [ADR-0009](adr/0009-julia-reference-kernel-boundary.md).
-- The existing dock/layout model in `crates/scires-ui` and the current plot/debug
-  boundaries in `crates/scires-viz` and `crates/scires-debug`.
+- The existing dock/layout model in `crates/sigma-ui` and the current plot/debug
+  boundaries in `crates/sigma-viz` and `crates/sigma-debug`.

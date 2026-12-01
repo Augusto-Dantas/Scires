@@ -3,8 +3,8 @@
 **Status:** Proposed
 
 **Context:** ADR-0002 and ADR-0008 establish separate, long-lived language processes
-behind a versioned SciRes kernel API, with Jupyter-compatible messaging where it fits
-and Arrow IPC as the preferred initial typed data representation. `scires-kernel`
+behind a versioned Sigma kernel API, with Jupyter-compatible messaging where it fits
+and Arrow IPC as the preferred initial typed data representation. `sigma-kernel`
 defines a Rust port and mock kernel; the transfer profile and Julia/Jupyter adapter are
 not implemented. Julia value interoperability remains untested.
 
@@ -18,21 +18,21 @@ not implemented. Julia value interoperability remains untested.
    interpreter/environment settings should override user defaults, with a discoverable
    `julia` on `PATH` as a possible fallback. Exact precedence, command-line options,
    startup-file policy, and environment configuration format remain open.
-2. **Control plane.** Keep the versioned SciRes API as the compatibility boundary and
+2. **Control plane.** Keep the versioned Sigma API as the compatibility boundary and
    normalize kernel operations into the existing Rust `Kernel` port. Prefer Jupyter
    execution and control semantics where a supported Julia kernel exposes them: execute,
    status, output, error, interrupt, shutdown, and kernel information. A Julia adapter
-   may bridge that protocol to SciRes, but must not assume IJulia behavior that has not
-   been verified. SciRes API and capability versions remain authoritative; Jupyter
-   compatibility alone does not imply support for every SciRes operation.
-3. **Capability handshake.** Before execution, exchange the SciRes API version,
+   may bridge that protocol to Sigma, but must not assume IJulia behavior that has not
+   been verified. Sigma API and capability versions remain authoritative; Jupyter
+   compatibility alone does not imply support for every Sigma operation.
+3. **Capability handshake.** Before execution, exchange the Sigma API version,
    implementation and Julia versions, supported operations, and supported value
    profile identifiers/versions. Negotiate the intersection and reject incompatible
    API or Arrow profile versions before transferring data. Capabilities may include
    execution, interrupt, restart, variable summaries, display MIME types, and debugging;
    advertise only operations the adapter actually implements. The handshake format and
    required versus optional capabilities remain open.
-4. **Request correlation and output.** Assign each execution a unique SciRes request
+4. **Request correlation and output.** Assign each execution a unique Sigma request
    identifier and map it to the underlying kernel message identifier where available.
    Associate completion, status, stdout, stderr, display data, and errors with that
    request; preserve output order and distinguish execution errors from launch,
@@ -40,7 +40,7 @@ not implemented. Julia value interoperability remains untested.
    protocol. Do not place large scientific values or Arrow streams inside JSON control
    messages.
 5. **Separate Arrow data plane.** Transfer supported values using Arrow IPC and the
-   negotiated `scires.value` profile, independently of execution-control messages.
+   negotiated `sigma.value` profile, independently of execution-control messages.
    Start with copy-based transport. The adapter validates profile/version and value
    shape before use; unsupported or lossy conversions fail explicitly. CSC offsets and
    indices are zero-based Int64 on the wire and must be converted at the Julia boundary
@@ -75,8 +75,8 @@ not implemented. Julia value interoperability remains untested.
 
 | Shape | Advantages | Costs / concerns |
 |---|---|---|
-| Jupyter-compatible kernel semantics behind the SciRes API (**proposed**) | Reuses established execute/status/output/interrupt concepts and aligns with Julia tooling; keeps SciRes versioning and capabilities in control | IJulia behavior, supported versions, transport setup, and Arrow integration must be validated; compatibility may require a bridge |
-| Custom framed JSON over stdio, with separate Arrow frames | Simple process supervision and no socket discovery; can tailor messages to SciRes | Reimplements correlation, output channels, interrupt, shutdown, and compatibility semantics; framing and binary-transfer rules become SciRes-owned protocol |
+| Jupyter-compatible kernel semantics behind the Sigma API (**proposed**) | Reuses established execute/status/output/interrupt concepts and aligns with Julia tooling; keeps Sigma versioning and capabilities in control | IJulia behavior, supported versions, transport setup, and Arrow integration must be validated; compatibility may require a bridge |
+| Custom framed JSON over stdio, with separate Arrow frames | Simple process supervision and no socket discovery; can tailor messages to Sigma | Reimplements correlation, output channels, interrupt, shutdown, and compatibility semantics; framing and binary-transfer rules become Sigma-owned protocol |
 | Custom socket/JSON-RPC protocol | Explicit request/response methods and can support streaming | Still duplicates kernel semantics; endpoint discovery, lifecycle, framing, and compatibility need definition |
 | gRPC/Protobuf control and streaming | Strong schemas, generated clients, and bidirectional streaming | Additional toolchain and dependencies; does not provide Jupyter compatibility by itself and is premature before confirming Julia adapter needs |
 
@@ -108,4 +108,4 @@ limitations; do not infer support for other language kernels.
 combination can be launched reproducibly in the selected Julia project environment and
 provides the required execution, output, interrupt, and shutdown semantics. This
 determines whether the adapter can use Jupyter-compatible messaging or needs a small
-SciRes-owned framed control protocol.
+Sigma-owned framed control protocol.

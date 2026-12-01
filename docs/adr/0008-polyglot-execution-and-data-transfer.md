@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 
-**Context:** SciRes is a Julia-first, open-source MATLAB alternative with an IDE written
+**Context:** Sigma is a Julia-first, open-source MATLAB alternative with an IDE written
 in Rust. It must support Python, R, and C/C++ for specialized tasks, performance-critical
 code, and legacy algorithms without coupling their runtimes or failure modes to the IDE.
 The project workspace must coordinate work across independent kernels without implying a
@@ -33,14 +33,14 @@ shared interpreter namespace or heap.
    remain kernel-local unless the user explicitly converts them. If conversion is not
    supplied, fail the transfer with a clear unsupported-value error; do not silently
    coerce values or substitute a `Value` preview.
-7. Kernels implement a versioned SciRes kernel API, using Jupyter-compatible messaging
+7. Kernels implement a versioned Sigma kernel API, using Jupyter-compatible messaging
    where it fits. Small control messages use JSON or Protobuf. The API version and
    negotiated capabilities, rather than a particular transport, define compatibility.
 
 **Consequences:** Kernel crashes and native task failures are isolated from the IDE.
 Cross-language exchange has an explicit data-copy cost and must validate type, shape and
 capability compatibility. Previous format comparisons were exploratory evidence only; they
-did not verify SciRes adapters or Julia interoperability.
+did not verify Sigma adapters or Julia interoperability.
 
 **Implementation status:** The typed transfer codec, Arrow profile and interoperability
 fixtures are not implemented in this architecture phase. The initial value set and wire

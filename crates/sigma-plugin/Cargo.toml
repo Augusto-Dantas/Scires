@@ -1,0 +1,16 @@
+[package]
+name = "sigma-plugin"
+description = "Plugin manifest, registry and dependency resolution for Sigma"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+sigma-core.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+semver.workspace = true
+
+[lints]
+workspace = true

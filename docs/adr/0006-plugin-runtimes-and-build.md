@@ -6,7 +6,7 @@
 *code* is built and isolated, balancing first-party performance with third-party safety
 and polyglot authorship (scientists write Julia/Python, not Rust).
 
-**Decision:** Four runtime kinds declared by `runtime` in `scires-plugin.toml`:
+**Decision:** Four runtime kinds declared by `runtime` in `sigma-plugin.toml`:
 
 1. `declarative` — no code.
 2. `native` — Rust crates statically linked; first-party only.
@@ -20,7 +20,7 @@ and polyglot authorship (scientists write Julia/Python, not Rust).
 
 **Consequences:** Under the target policy, third-party code is sandboxed by default and
 authors can use any language that targets WASM components. Native ABI stability is not
-promised. A WIT interface (`scires-plugin.wit`) becomes a versioned public API.
+promised. A WIT interface (`sigma-plugin.wit`) becomes a versioned public API.
 
 **Implementation status and security boundary:** This is the target architecture, not a
 claim that the runtime policy is enforced today. The repository currently parses and

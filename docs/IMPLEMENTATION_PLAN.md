@@ -1,4 +1,4 @@
-# SciRes MVP Implementation Plan
+# Sigma MVP Implementation Plan
 
 This plan turns the product baseline in [REQUIREMENTS.md](REQUIREMENTS.md) and its
 architecture decisions into verifiable implementation milestones. It does not expand the
@@ -55,7 +55,7 @@ after representative latency, throughput, and memory benchmarks.
 ### 3. Connect application lifecycle and workbench state
 
 **Scope:** Integrate kernel startup, execution, output, interruption, failure, and shutdown
-with `scires-app` commands/events. Keep UI-facing calls nonblocking and make busy, stopped,
+with `sigma-app` commands/events. Keep UI-facing calls nonblocking and make busy, stopped,
 failed, and interrupted states observable. Build the Rust-native shell from the UI/UX
 specification without coupling it to a specific transport.
 
