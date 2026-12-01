@@ -24,10 +24,7 @@
 
 use scires_core::{EventBus, InMemoryEventBus, Language, Workspace};
 use scires_debug::BreakpointStore;
-use scires_kernel::{
-    ExecuteRequest, ExecuteResult, KernelControl, KernelError, KernelFactory, KernelHandshake,
-    KernelManager, ValueProfile,
-};
+use scires_kernel::{ExecuteRequest, ExecuteResult, KernelError, KernelFactory, KernelManager};
 use scires_plugin::{ActivationEvent, PluginError, PluginManifest, PluginRegistry};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -69,25 +66,8 @@ pub enum Command {
     ToggleBreakpoint(PathBuf, u32),
     /// Clear workspace (optionally a single language).
     ClearWorkspace(Option<Language>),
-    /// Interrupt an active kernel execution.
-    InterruptKernel(Language),
-    /// Shut down a running kernel.
-    ShutdownKernel(Language),
     /// Restart a kernel.
     RestartKernel(Language),
-    /// Query the validated handshake of a running kernel, if started.
-    KernelHandshake(Language),
-    /// Transfer a named value between two kernels using the negotiated `scires.value` v1 profile.
-    TransferValue {
-        /// Source kernel language.
-        source: Language,
-        /// Variable name in the source kernel.
-        source_name: String,
-        /// Target kernel language.
-        target: Language,
-        /// Variable name to bind in the target kernel.
-        target_name: String,
-    },
     /// Install a plugin from manifest text.
     InstallPlugin(String),
 }
@@ -103,13 +83,6 @@ pub enum Reply {
     Breakpoint(bool),
     /// Installed plugin id.
     PluginInstalled(String),
-    /// Validated handshake for a running kernel, or `None` if not started.
-    Handshake(Option<KernelHandshake>),
-    /// Typed Arrow IPC value transfer completed.
-    ValueTransferred {
-        /// Size in bytes of the transferred Arrow IPC payload.
-        bytes: usize,
-    },
 }
 
 /// The application facade.
@@ -159,11 +132,6 @@ impl App {
         self.kernels.register(factory);
     }
 
-    /// Thread-safe control handle for a running kernel, if available.
-    pub fn kernel_control(&self, language: &Language) -> Option<Arc<dyn KernelControl>> {
-        self.kernels.control(language)
-    }
-
     /// Mark enabled plugins interested in `event` as activated, in dependency order.
     fn fire(&mut self, event: &ActivationEvent) -> Result<(), AppError> {
         for id in self.plugins.activation_order()? {
@@ -180,7 +148,9 @@ impl App {
 
     fn execute(&mut self, language: Language, code: String) -> Result<Reply, AppError> {
         self.fire(&ActivationEvent::OnLanguage(language.clone()))?;
-        let res = self.kernels.execute(&language, &ExecuteRequest::new(code))?;
+        let res = self
+            .kernels
+            .execute(&language, &ExecuteRequest::new(code))?;
         for v in self.kernels.variables(&language)? {
             self.workspace.set(v)?;
         }
@@ -201,42 +171,17 @@ impl App {
                 let lang = Language::from_extension(ext).unwrap_or(Language::Julia);
                 self.execute(lang, code)
             }
-            Command::ToggleBreakpoint(p, l) => Ok(Reply::Breakpoint(self.breakpoints.toggle(p, l)?)),
+            Command::ToggleBreakpoint(p, l) => {
+                Ok(Reply::Breakpoint(self.breakpoints.toggle(p, l)?))
+            }
             Command::ClearWorkspace(l) => {
                 self.workspace.clear(l.as_ref());
-                Ok(Reply::Ok)
-            }
-            Command::InterruptKernel(l) => {
-                self.kernels.interrupt(&l)?;
-                Ok(Reply::Ok)
-            }
-            Command::ShutdownKernel(l) => {
-                self.kernels.shutdown(&l)?;
-                self.workspace.clear(Some(&l));
                 Ok(Reply::Ok)
             }
             Command::RestartKernel(l) => {
                 self.kernels.restart(&l)?;
                 self.workspace.clear(Some(&l));
                 Ok(Reply::Ok)
-            }
-            Command::KernelHandshake(l) => {
-                Ok(Reply::Handshake(self.kernels.handshake(&l).cloned()))
-            }
-            Command::TransferValue {
-                source,
-                source_name,
-                target,
-                target_name,
-            } => {
-                let profile = ValueProfile::scires_v1();
-                let payload = self
-                    .kernels
-                    .export_value(&source, &source_name, &profile)?;
-                let bytes = payload.len();
-                self.kernels
-                    .import_value(&target, &target_name, &profile, &payload)?;
-                Ok(Reply::ValueTransferred { bytes })
             }
             Command::InstallPlugin(src) => {
                 let m = PluginManifest::from_toml(&src)?;
@@ -275,10 +220,17 @@ mod tests {
         app.dispatch(Command::RunFile("train.py".into(), "y = 2".into()))
             .unwrap();
 
-        assert_eq!(app.workspace().get(&Language::Julia, "x"), Some(&Value::Int(1)));
-        assert_eq!(app.workspace().get(&Language::Python, "y"), Some(&Value::Int(2)));
+        assert_eq!(
+            app.workspace().get(&Language::Julia, "x"),
+            Some(&Value::Int(1))
+        );
+        assert_eq!(
+            app.workspace().get(&Language::Python, "y"),
+            Some(&Value::Int(2))
+        );
 
-        app.dispatch(Command::RestartKernel(Language::Python)).unwrap();
+        app.dispatch(Command::RestartKernel(Language::Python))
+            .unwrap();
         assert_eq!(app.workspace().len(), 1);
     }
 
@@ -297,143 +249,5 @@ mod tests {
         })
         .unwrap();
         assert_eq!(app.plugins().state("scires.r"), Some(&PluginState::Active));
-    }
-
-    #[test]
-    fn kernel_handshake_interrupt_and_shutdown_commands() {
-        let mut app = App::default();
-        app.register_kernel(Arc::new(EchoKernelFactory::new(Language::Julia)));
-
-        let before = app
-            .dispatch(Command::KernelHandshake(Language::Julia))
-            .unwrap();
-        assert!(matches!(before, Reply::Handshake(None)));
-
-        app.dispatch(Command::Execute {
-            language: Language::Julia,
-            code: "x = 7".into(),
-        })
-        .unwrap();
-
-        let after = app
-            .dispatch(Command::KernelHandshake(Language::Julia))
-            .unwrap();
-        assert!(matches!(
-            after,
-            Reply::Handshake(Some(h)) if h.api == "scires.kernel" && h.version == 1
-        ));
-        assert!(app.kernel_control(&Language::Julia).is_some());
-
-        app.dispatch(Command::InterruptKernel(Language::Julia))
-            .unwrap();
-        let err = app
-            .dispatch(Command::Execute {
-                language: Language::Julia,
-                code: "y = 8".into(),
-            })
-            .unwrap_err();
-        assert!(matches!(err, AppError::Kernel(KernelError::Interrupted)));
-
-        app.dispatch(Command::ShutdownKernel(Language::Julia))
-            .unwrap();
-        assert!(app.workspace().is_empty());
-        let stopped = app
-            .dispatch(Command::KernelHandshake(Language::Julia))
-            .unwrap();
-        assert!(matches!(stopped, Reply::Handshake(None)));
-    }
-
-    #[test]
-    fn transfer_value_moves_bytes_between_negotiated_kernels_and_rejects_unnegotiated() {
-        use scires_core::Variable;
-        use scires_kernel::{Kernel, KernelCapabilities, KernelInfo, KernelStatus};
-
-        let mut app = App::default();
-        app.register_kernel(Arc::new(EchoKernelFactory::new(Language::Julia)));
-        app.register_kernel(Arc::new(EchoKernelFactory::new(Language::Python)));
-
-        // Seed an opaque value in Julia via KernelManager through EchoKernel's transfer port.
-        let profile = ValueProfile::scires_v1();
-        app.kernels
-            .import_value(&Language::Julia, "x", &profile, b"arrow-v1-payload")
-            .unwrap();
-
-        let reply = app
-            .dispatch(Command::TransferValue {
-                source: Language::Julia,
-                source_name: "x".into(),
-                target: Language::Python,
-                target_name: "y".into(),
-            })
-            .unwrap();
-        assert!(matches!(reply, Reply::ValueTransferred { bytes: 16 }));
-        assert_eq!(
-            app.kernels
-                .export_value(&Language::Python, "y", &profile)
-                .unwrap(),
-            b"arrow-v1-payload"
-        );
-
-        // Register a kernel that does NOT advertise scires.value v1 and confirm transfer fails.
-        struct NoProfileKernel(KernelStatus);
-        impl Kernel for NoProfileKernel {
-            fn info(&self) -> KernelInfo {
-                KernelInfo {
-                    language: Language::R,
-                    implementation: "r-stub".into(),
-                    language_version: "4.4".into(),
-                }
-            }
-            fn status(&self) -> KernelStatus {
-                self.0
-            }
-            fn start(&mut self) -> Result<(), KernelError> {
-                self.0 = KernelStatus::Idle;
-                Ok(())
-            }
-            fn execute(&mut self, req: &ExecuteRequest) -> Result<ExecuteResult, KernelError> {
-                Ok(ExecuteResult {
-                    request_id: req.request_id.clone(),
-                    execution_count: 1,
-                    outputs: vec![],
-                })
-            }
-            fn interrupt(&mut self) -> Result<(), KernelError> {
-                Ok(())
-            }
-            fn variables(&mut self) -> Result<Vec<Variable>, KernelError> {
-                Ok(vec![])
-            }
-            fn shutdown(&mut self) -> Result<(), KernelError> {
-                self.0 = KernelStatus::Stopped;
-                Ok(())
-            }
-            fn handshake(&self) -> KernelHandshake {
-                KernelHandshake::new(self.info(), KernelCapabilities::default())
-            }
-        }
-        struct NoProfileFactory;
-        impl KernelFactory for NoProfileFactory {
-            fn language(&self) -> Language {
-                Language::R
-            }
-            fn create(&self) -> Result<Box<dyn Kernel>, KernelError> {
-                Ok(Box::new(NoProfileKernel(KernelStatus::NotStarted)))
-            }
-        }
-
-        app.register_kernel(Arc::new(NoProfileFactory));
-        let err = app
-            .dispatch(Command::TransferValue {
-                source: Language::Julia,
-                source_name: "x".into(),
-                target: Language::R,
-                target_name: "z".into(),
-            })
-            .unwrap_err();
-        assert!(matches!(
-            err,
-            AppError::Kernel(KernelError::UnsupportedValueProfile { .. })
-        ));
     }
 }

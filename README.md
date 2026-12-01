@@ -18,9 +18,9 @@ centred on the **Julia** language, with a Rust-native IDE and Rust orchestration
 
 ## Status
 
-Phase 1 — **architecture and domain logic**. The Rust Arrow value profile is implemented;
-concrete language kernels and the workbench UI are not. The proposed workbench experience
-is documented in [`docs/UI_UX.md`](docs/UI_UX.md). See
+Phase 1 — **architecture and domain logic**. Concrete language kernels, typed interchange,
+and the workbench UI are not implemented. The proposed workbench experience is documented
+in [`docs/UI_UX.md`](docs/UI_UX.md). See
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and the [ADRs](docs/adr).
 
 ## Layout
@@ -32,7 +32,6 @@ is documented in [`docs/UI_UX.md`](docs/UI_UX.md). See
 | `scires-debug`  | Debug session state machine, breakpoints, DAP-style adapter trait |
 | `scires-plugin` | Plugin manifest, validation, registry, dependency resolution |
 | `scires-viz`    | Declarative plot specification & renderer trait |
-| `scires-interchange` | Versioned Arrow IPC value profile for explicit kernel transfers |
 | `scires-app`    | Application services / command bus wiring everything together |
 
 ## Development
@@ -42,15 +41,6 @@ cargo fmt --all
 cargo clippy --all-targets -- -D warnings
 cargo test --workspace
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace --open
-```
-
-For the versioned Arrow profile's Python interoperability fixture and exploratory format
-benchmark, install the pinned Python dependencies and run:
-
-```sh
-python -m pip install -r tests/requirements-data-exchange.txt
-python tests/arrow_profile_interop.py
-python tests/bench_data_exchange.py
 ```
 
 ## Documentation

@@ -1,12 +1,7 @@
 # SciRes UI/UX Design Specification
 
-**Status:** Proposed product and interaction specification; **egui** is confirmed as the
-Rust-native shell toolkit via `crates/scires-egui-spike`
-([ADR-0007](adr/0007-ui-shell.md)), which now provides an initial non-blocking workbench
-(`AppWorker`, `--julia`/`--project` live mode, read-only project browser, auto-refreshing
-`Variables`, `PLOT_MIME` routing, and explicit `Send to...` transfers). The decoupled
-production Julia code editor, concrete DAP debugger integration, plugin loading/sandboxing,
-and native plugin-view contract remain unimplemented.
+**Status:** Proposed. This is a product and interaction specification, not a UI
+implementation, wireframe, or toolkit decision.
 
 ## 1. Product direction and constraints
 
@@ -19,32 +14,17 @@ feel like one coherent workbench without implying one shared interpreter.
 
 - Julia is the primary scripting environment; Python and R support specialized work,
   while C/C++ tasks cover performance-critical and legacy algorithms.
-- The IDE and orchestration are Rust-native. **egui** (`eframe` + `egui_dock` +
-  `egui_plot`) is confirmed via `crates/scires-egui-spike`
-  ([ADR-0007](adr/0007-ui-shell.md)), which now wires a non-blocking `AppWorker` (with
-  out-of-band `KernelControl` interrupt), read-only project/file browser + `.jl`
-  open/save, `--julia` / `--project` live Julia mode (defaulting to `EchoKernel`),
-  language-grouped auto-refreshing `Variables`, `application/vnd.scires.plot+json` →
-  `PlotSpec` routing, explicit `Send to...` transfer UI gated by `scires.value` v1, and
-  debugger restart recovery notices. `scires-ui` remains pure and toolkit-agnostic; the
-  decoupled production Julia code editor, concrete DAP integration, and plugin
-  loading/sandboxing remain unimplemented.
-- Kernels run in separate processes with per-language namespaces. Cross-language values
-  move only through explicit typed transfers.
-- The implemented `scires-interchange` v1 profile provides Arrow IPC scalars, tables,
-  dense tensors, complex component pairs, and zero-based Int64 CSC sparse matrices.
-  `crates/scires-julia-kernel` implements direct Rust Jupyter/ZeroMQ control-plane
-  transport, live loopback Arrow IPC data-plane exchange (ADR-0010), and lightweight
-  stdlib-only `JuliaKernel::variables()` snapshots without copying full array buffers;
-  Python, R, and C/C++ adapters (Phase 5) remain unimplemented.
-- `scires-ui` models dock areas and theme tokens (`Files`, `Editor`, `Variables`/`Plots`,
-  `Console`/`Debugger`), mapped into `egui_dock` and `egui::Visuals` in
-  `crates/scires-egui-spike`.
-- `scires-viz` defines a declarative plot model and renderer port (routed from
-  `application/vnd.scires.plot+json` and rendered for `Line`, `Scatter`, and `Bar` via
-  `egui_plot`, with `Heatmap` pending `PlotImage`). `scires-debug` defines DAP-oriented
-  domain state and a port (surfaced with restart recovery notices in the workbench);
-  concrete DAP debugger integration remains unimplemented.
+- The IDE and orchestration are Rust-native. egui, Slint, or another native toolkit
+  remain candidates; none is selected (ADR-0007).
+- Kernels are intended to run in separate processes with per-language namespaces.
+  Cross-language values move only through explicit typed transfers.
+- Typed transfers are a design goal; the value profile, codec, and runtime integration are
+  not implemented. Transfers should be explicit and preserve supported values without
+  silently coercing them.
+- `scires-ui` currently models dock areas and theme tokens. The default scientific
+  arrangement is Files, Editor, Variables/Plots, and Console/Debugger.
+- `scires-viz` defines a declarative plot model and renderer port. `scires-debug` defines
+  DAP-oriented domain state and a port. Neither has a concrete runtime/UI integration.
 
 ### Assumptions to validate
 
@@ -223,11 +203,11 @@ inherit host accessibility and theme conventions rather than styling an isolated
 
 ## 8. Open decisions and validation
 
-Open decisions include final toolkit selection and the editor component; notebook/cell
-support; project/window model; Julia executable/environment precedence; whether opening
-an untrusted project requires an execution trust prompt; exact shortcut defaults;
-transfer preview and size policy; plot handling for large arrays; plugin-view schema; and
-the Julia debugger's relationship to the interactive kernel.
+Open decisions include the native toolkit and editor component; notebook/cell support;
+project/window model; Julia executable/environment precedence; whether opening an
+untrusted project requires an execution trust prompt; exact shortcut defaults; transfer
+preview and size policy; plot handling for large arrays; plugin-view schema; and the
+Julia debugger's relationship to the interactive kernel.
 
 Before implementing the shell, validate the primary flows with researchers who use
 Julia and MATLAB-like environments: open/select an environment, run a script and inspect
@@ -236,34 +216,6 @@ and debug a stopped program. Record task completion, confusing states, and acces
 issues. Validate that the design still works with a non-Julia kernel and with transfer
 or debugger capabilities unavailable. This spec does not claim that those integrations
 exist.
-
-## 9. Native toolkit decision
-
-[ADR-0007](adr/0007-ui-shell.md) compares egui and Slint across docking, editor
-integration, plots, debugging, accessibility, platform support, licensing, and
-maintenance, and confirms **egui** (`eframe 0.27.2` + `egui_dock 0.12.0` +
-`egui_plot 0.27.2`) via the bounded `crates/scires-egui-spike` prototype. egui keeps
-scientific inspectors, plots, and kernel state in pure Rust under MIT/Apache-2.0
-licensing, compiles cleanly on Linux with zero C/GUI `-dev` headers, and emits headless
-`AccessKit` updates while keeping `scires-ui` pure and toolkit-agnostic.
-
-Slint remains a declarative alternative, but introduces a `.slint` DSL/codegen workflow
-and GPLv3/commercial licensing friction relative to SciRes's MIT license.
-
-The bounded spike also confirmed explicit gaps that remain open for Phase 4+:
-
-- `egui::TextEdit` is spike-only; the production Julia editor must be decoupled for
-  syntax highlighting, LSP, multi-cursor, folding, soft-wrap gutters, and large files.
-- Bidirectional `egui_dock` ↔ `scires_ui::Layout` sync and layout persistence need a
-  reconciliation layer.
-- `LayerData::Heatmap` needs `egui_plot::PlotImage` texture upload + colourbar, and
-  large variable tables need virtualized rows (`egui_extras::TableBuilder`).
-- Custom widgets still require live screen-reader testing (Orca/NVDA/VoiceOver), and the
-  native plugin-view contract remains open.
-
-See [ADR-0007](adr/0007-ui-shell.md) and its upstream
-[egui](https://github.com/emilk/egui) and
-[Slint licensing](https://github.com/slint-ui/slint/blob/master/LICENSE.md) references.
 
 ## References
 
