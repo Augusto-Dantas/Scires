@@ -1,5 +1,9 @@
 # Sigma
 
+<p align="center">
+  <img src="assets/sigma-logo.svg" alt="Sigma" width="520">
+</p>
+
 **Sigma** is a scientific computing environment — an open alternative to MATLAB —
 centred on the **Julia** language, with a Rust-native IDE and Rust orchestration.
 
