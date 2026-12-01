@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">Sigma mark</title>
+  <desc id="desc">Geometric Greek sigma symbol for the Sigma scientific computing environment</desc>
+
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="#0F1117"/>
+
+  <path
+    d="M128 138H384L256 256L384 374H128"
+    stroke="#E6E8EF"
+    stroke-width="64"
+    stroke-linecap="round"
+    stroke-linejoin="round"/>
+
+  <circle cx="384" cy="138" r="29" fill="#4F8CFF"/>
+  <circle cx="128" cy="374" r="29" fill="#4F8CFF"/>
+</svg>

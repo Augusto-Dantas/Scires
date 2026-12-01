@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="320" viewBox="0 0 1040 320" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">Sigma</title>
+  <desc id="desc">Sigma scientific computing environment logo</desc>
+
+  <rect x="12" y="12" width="296" height="296" rx="72" fill="#0F1117"/>
+
+  <path
+    d="M82 86H238L160 160L238 234H82"
+    stroke="#E6E8EF"
+    stroke-width="44"
+    stroke-linecap="round"
+    stroke-linejoin="round"/>
+
+  <circle cx="238" cy="86" r="18" fill="#4F8CFF"/>
+  <circle cx="82" cy="234" r="18" fill="#4F8CFF"/>
+
+  <text
+    x="360"
+    y="205"
+    fill="#1B1F2A"
+    font-family="Inter,Segoe UI,Arial,sans-serif"
+    font-size="150"
+    font-weight="700"
+    letter-spacing="-7">Sigma</text>
+</svg>
