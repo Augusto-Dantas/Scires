@@ -54,3 +54,5 @@ cargo doc --no-deps --workspace --open
 Architecture, UI/UX, style conventions, and decision records live in
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/UI_UX.md`](docs/UI_UX.md),
 [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md), and [`docs/adr`](docs/adr).
+The initial product requirements are listed in
+[`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md).
